@@ -9,10 +9,10 @@
   "apkIncluded": false,
   "androidBuildSucceeded": true,
   "androidEmulatorTested": true,
-  "nativeTestsPrepared": 26,
-  "nativeTestsExecuted": 26,
+  "nativeTestsPrepared": 58,
+  "nativeTestsExecuted": 58,
   "nodeTests": {
-    "passed": 184,
+    "passed": 185,
     "failed": 0
   },
   "browserSuites": {
@@ -24,11 +24,11 @@
   },
   "sourceChecks": 36,
   "latestVerification": {
-    "nodeTests": "npm test: 184 passed, 0 failed (2026-12-24, Linux workspace)",
+    "nodeTests": "npm test: 185 passed, 0 failed (2026-12-24, Linux workspace)",
     "sourceChecks": "36 passed, including desktop SQLite, JVM origin checks and Java syntax parsing",
     "browserSuites": "regression 37, catalog 38, mini 36, logic 13, preview 4: all passed in desktop Chromium, not Android",
     "gitWorkflow": "PowerShell syntax passed; private Gitea repository and existing SSH key verified; canonical local checkout restored",
-    "androidCi": "GitHub run 51576894292: lint and debug APK build passed; 26 of 26 native tests passed on API 35 and API 36 emulators. Real device not tested."
+    "androidCi": "GitHub run 51582306483: lint and debug APK build passed; 58 of 58 native checks passed on API 35 and API 36 emulators (27 native, 24 acceptance, 7 after process kill and reinstall). Real device not tested."
   },
   "translationKeys": 333,
   "catalogTemplates": 91,

@@ -2,7 +2,7 @@
 
 ## Статус этого архива
 
-APK в архив не входит. GitHub Actions (запуск 51576894292): Android Lint и сборка тестового APK прошли, 26 native-тестов прошли на эмуляторах API 35 и 36. Реальный телефон и рабочая подпись не проверены. `reports/android-build-attempt-current.txt` — журнал прежней локальной попытки.
+APK в архив не входит. GitHub Actions (запуск 51582306483): Android Lint и сборка тестового APK прошли, 58 native-проверок прошли на эмуляторах API 35 и 36, включая сквозной сценарий приёмки. Реальный телефон и рабочая подпись не проверены. `reports/android-build-attempt-current.txt` — журнал прежней локальной попытки.
 
 ## Закреплённая конфигурация
 
@@ -71,17 +71,17 @@ gradle :app:assembleDebug :app:assembleDebugAndroidTest
 bash tools/run_device_tests.sh
 ```
 
-Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 26 тестов прошли на эмуляторах API 35 и 36 (запуск 51576894292).
+Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 58 проверок прошли на эмуляторах API 35 и 36 (запуск 51582306483).
 
 `.github/workflows/android.yml` содержит сборку и матрицу эмуляторов API 35/36. Результаты запусков указаны ниже.
 
 ### SDK setup in CI / SDK-Einrichtung in der CI / Настройка SDK в CI
 
-**EN:** The logs of run 43690598874 show the cause: `setup-android` installed the package `tools` by default, which no longer exists. The workflow now names its packages explicitly. It worked in run 51576894292.
+**EN:** The logs of run 43690598874 show the cause: `setup-android` installed the package `tools` by default, which no longer exists. The workflow now names its packages explicitly. It worked in run 51582306483.
 
-**DE:** Das Protokoll von Lauf 43690598874 zeigt die Ursache: `setup-android` installierte standardmäßig das nicht mehr vorhandene Paket `tools`. Der Workflow nennt seine Pakete jetzt ausdrücklich. Das funktionierte in Lauf 51576894292.
+**DE:** Das Protokoll von Lauf 43690598874 zeigt die Ursache: `setup-android` installierte standardmäßig das nicht mehr vorhandene Paket `tools`. Der Workflow nennt seine Pakete jetzt ausdrücklich. Das funktionierte in Lauf 51582306483.
 
-**RU:** Журнал запуска 43690598874 показывает причину: `setup-android` по умолчанию ставил пакет `tools`, которого больше нет. Теперь пакеты перечислены в workflow явно. Это сработало в запуске 51576894292.
+**RU:** Журнал запуска 43690598874 показывает причину: `setup-android` по умолчанию ставил пакет `tools`, которого больше нет. Теперь пакеты перечислены в workflow явно. Это сработало в запуске 51582306483.
 
 ### CI and source publication / CI und Veröffentlichung / CI и публикация
 
