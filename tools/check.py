@@ -15,6 +15,9 @@ def check(name,condition):
 for path in ROOT.glob('app/src/**/*.xml'):
     ET.parse(path)
     check('XML parses: '+str(path.relative_to(ROOT)),True)
+check('API 27 style attribute stays out of the base values folder (min SDK 26)',
+      'windowLightNavigationBar' not in (ROOT/'app/src/main/res/values/styles.xml').read_text(encoding='utf-8') and
+      'windowLightNavigationBar' in (ROOT/'app/src/main/res/values-v27/styles.xml').read_text(encoding='utf-8'))
 manifest=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
 check('manifest requests no Android permissions',not manifest.findall('uses-permission'))
 app=manifest.find('application');ns='{http://schemas.android.com/apk/res/android}'
@@ -88,6 +91,13 @@ with tempfile.TemporaryDirectory() as temp:
     for n in range(1,11): db.execute('INSERT INTO history VALUES(?,?,?)',(n,'{}',n))
     db.execute('DELETE FROM history WHERE revision NOT IN (SELECT revision FROM history ORDER BY revision DESC LIMIT 5)');db.commit()
     check('history retention SQL preserves only newest five',db.execute('SELECT revision FROM history ORDER BY revision').fetchall()==[(6,),(7,),(8,),(9,),(10,)])
+    # EN: Same SQL as AppDatabase.payload(): snapshots above Android's 2 MB row limit are read in parts.
+    # DE: Dasselbe SQL wie in AppDatabase.payload(): Stände über Androids 2-MB-Zeilengrenze werden in Teilen gelesen.
+    # RU: Тот же SQL, что в AppDatabase.payload(): снимки больше предела строки Android в 2 МБ читаются частями.
+    large='{"x":"'+'Говядина 🐄 beef '*200000+'"}';db.execute('UPDATE state SET payload=?',(large,));part=262144
+    size=db.execute('SELECT length(payload) FROM state').fetchone()[0]
+    parts=[db.execute(f'SELECT substr(payload,{start},{part}) FROM state').fetchone()[0] for start in range(1,size+1,part)]
+    check('snapshot above 2 MB is reassembled exactly from bounded parts',''.join(parts)==large and len(large.encode())>2*1024*1024 and max(len(x.encode()) for x in parts)<2*1024*1024)
     db.close()
     classes=Path(temp)/'classes';classes.mkdir()
     sources=[ROOT/'app/src/main/java/com/homensai/laedle/AssetPolicy.java',ROOT/'tests/AssetPolicyTest.java']

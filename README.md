@@ -6,7 +6,7 @@
 
 ## Статус поставки
 
-Это исходный Android-проект и самостоятельная браузерная демонстрация, **не готовый установочный APK**. APK и Android Lint не запускались: SDK/Gradle/эмулятор отсутствуют, загрузка Gradle закончилась DNS-ошибкой. Виртуальный и реальный Android не проверены. Не использовать реальные клиентские данные до Android-приёмки.
+Это исходный Android-проект и самостоятельная браузерная демонстрация; **APK в папку не входит**. Android Lint и сборка тестового APK прошли в GitHub Actions (запуск 51582306483), 58 native-проверок прошли на эмуляторах API 35 и 36, включая сквозной сценарий приёмки. На реальном телефоне приложение не проверялось, рабочей подписи нет. Не использовать реальные клиентские данные до приёмки на устройстве.
 
 **Начните с `START_HERE_RU.md`.** Краткие руководства: `docs/USER_GUIDE_RU.md`, `docs/USER_GUIDE_DE.md`, `docs/USER_GUIDE_EN.md`. Стандарт локализации: `docs/LOCALIZATION.md`; Git-процесс: `docs/GIT_WORKFLOW.md`. Браузерная демонстрация: `preview/Laedle-preview.html`. Тесты: `docs/TEST_REPORT.md`; сборка: `docs/BUILD.md`; приёмка телефона: `docs/ACCEPTANCE.md`.
 
@@ -29,6 +29,7 @@ python3 tools/make_preview.py
 python3 tests/ui_test.py --in-memory
 python3 tests/catalog_ui_test.py
 python3 tests/mini_ui_test.py
+python3 tests/logic_ui_test.py
 python3 tests/preview_test.py
 ```
 

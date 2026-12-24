@@ -13,7 +13,7 @@
   const unitOf = item => item?.unit || 'kg';
   const wholeUnit = unit => unit === 'piece' || unit === 'pack';
   function quantity(value, unit = 'kg', allowZero = false) { need(UNITS.includes(unit), 'unit'); const n=grams(value,allowZero); need(!wholeUnit(unit) || n % 1000 === 0, 'wholeQuantity'); return n; }
-  function unitValid(item) { const u=unitOf(item); need(UNITS.includes(u),'unit'); if (item.grams !== undefined) need(!wholeUnit(u) || item.grams % 1000 === 0,'wholeQuantity'); }
+  function unitValid(item, code='data') { need(plain(item),code); need(item.unit===undefined||UNITS.includes(item.unit),'unit'); const u=unitOf(item); if (item.grams !== undefined) need(!wholeUnit(u) || item.grams % 1000 === 0,'wholeQuantity'); }
   function photoOK(photo) { return photo === undefined || photo === null || (typeof photo === 'string' && photo.length <= 180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)); }
   class DomainError extends Error {
     constructor(code, detail = '') { super(code); this.name = 'DomainError'; this.code = code; this.detail = detail; }
@@ -91,7 +91,7 @@
     const catalogIds = new Set();
     for (const product of state.catalog) {
       need(plain(product) && idOK(product.id) && !catalogIds.has(product.id), 'catalog');
-      catalogIds.add(product.id); unitValid(product); need(photoOK(product.photo),'photo');
+      catalogIds.add(product.id); unitValid(product,'catalog'); need(photoOK(product.photo),'photo');
       need(namesOK(product.names) && Object.prototype.hasOwnProperty.call(C.categories, product.category) && imageOK(product.imageKey), 'catalog');
       need(product.defaultPrice === null || integer(product.defaultPrice, LIMIT.price), 'catalog');
       need(typeof product.active === 'boolean' && typeof product.archived === 'boolean' && !(product.archived && product.active), 'catalog');
@@ -111,7 +111,7 @@
       need(typeof event.closed === 'boolean' && text(event.note, 500) && Array.isArray(event.items) && event.items.length <= LIMIT.items, 'event');
       const names = new Set();
       for (const item of event.items) {
-        unitValid(item);
+        unitValid(item,'item');
         need(plain(item) && idOK(item.id) && !itemMap.has(item.id) && text(item.name, 100, true) && integer(item.price, LIMIT.price), 'item');
         need(item.active === undefined || typeof item.active === 'boolean', 'item');
         need(item.imageKey === undefined || imageOK(item.imageKey), 'item');
@@ -171,7 +171,11 @@
     const old = input.id ? editable(next, input.id) : null;
     const result = { id: old ? old.id : uuid(), date: String(input.date || ''), time: String(input.time || ''), title: String(input.title || '').trim(), note: String(input.note || '').trim(), closed: false, items: [] };
     need(Array.isArray(input.items), 'items');
-    result.items = input.items.map(item => ({ id: item.id || uuid(), name: String(item.name || '').trim(), price: item.price, unit:unitOf(item), active:item.active !== false, ...(item.catalogId ? {catalogId:item.catalogId} : {}), ...(item.imageKey ? {imageKey:item.imageKey} : {}), ...(item.names ? {names:clone(item.names)} : {}) }));
+    // EN: A manual rename makes the copied translations stale; keep them only while they still contain this name.
+    // DE: Nach manueller Umbenennung sind kopierte Übersetzungen veraltet; nur behalten, solange sie den Namen enthalten.
+    // RU: После ручного переименования скопированные переводы устаревают; сохранять их, только пока они содержат это название.
+    const currentNames = item => item.names && LANGS.some(l => item.names[l] === String(item.name || '').trim());
+    result.items = input.items.map(item => ({ id: item.id || uuid(), name: String(item.name || '').trim(), price: item.price, unit:unitOf(item), active:item.active !== false, ...(item.catalogId ? {catalogId:item.catalogId} : {}), ...(item.imageKey ? {imageKey:item.imageKey} : {}), ...(currentNames(item) ? {names:clone(item.names)} : {}) }));
     if (old) {
       const usedIds = new Set(next.orders.filter(o => o.eventId === old.id).flatMap(o => [...o.lines,...(o.sale?.lines||[])].map(l => l.itemId)));
       for (const id of usedIds) {
@@ -222,8 +226,8 @@
     const next=clone(state),order=orderById(next,orderId),event=editable(next,order.eventId); need(!order.cancelled,'cancelled'); need(typeof complete==='boolean','sale');
     need(Array.isArray(lines),'sale');
     order.sale={recordedAt:new Date().toISOString(), complete, lines:lines.map(line=>{
-      const original=order.lines.find(x=>x.itemId===line.itemId)||order.sale?.lines.find(x=>x.itemId===line.itemId)||event.items.find(x=>x.id===line.itemId);
-      need(original,'reference'); return {itemId:line.itemId,grams:line.grams,price:line.price,unit:unitOf(original),name:original.name,...(original.names?{names:clone(original.names)}:{})};
+      const recorded=order.lines.find(x=>x.itemId===line.itemId)||order.sale?.lines.find(x=>x.itemId===line.itemId),original=recorded||event.items.find(x=>x.id===line.itemId);
+      need(original,'reference');need(recorded||original.active!==false,'inactiveItem'); return {itemId:line.itemId,grams:line.grams,price:line.price,unit:unitOf(original),name:original.name,...(original.names?{names:clone(original.names)}:{})};
     })}; order.updatedAt=order.sale.recordedAt;
     return assertState(next);
   }
@@ -289,7 +293,8 @@
   }
   function demo(state) {
     need(state.shop && !state.events.length && !state.orders.length && !state.customers.length, 'demoNotEmpty');
-    let result = saveEvent(state, { date: '2026-10-23', time: '17:30', title: 'Demo · Rindfleisch', note: 'Fiktive Beispieldaten / Fictional sample data', items: [ { name: 'Beinscheibe', price: 1500 }, { name: 'Schulter', price: 1800 }, { name: 'Hackfleisch', price: 1200 } ] });
+    const pickup = new Date(); pickup.setDate(pickup.getDate() + 7);
+    let result = saveEvent(state, { date: localDate(pickup), time: '17:30', title: 'Demo · Rindfleisch', note: 'Fiktive Beispieldaten / Fictional sample data', items: [ { name: 'Beinscheibe', price: 1500 }, { name: 'Schulter', price: 1800 }, { name: 'Hackfleisch', price: 1200 } ] });
     let next = result.state; const event = eventById(next, result.id), [leg,shoulder,mince] = event.items;
     const data = [ ['Paul','Beispiel',[[leg,2000],[mince,1000]]], ['Anna','Muster',[[leg,1500],[shoulder,2000]]], ['Karl','Testkunde',[[leg,1000],[shoulder,1000],[mince,500]]] ];
     for (const [firstName,lastName,lines] of data) next = saveOrder(next, { eventId: event.id, customer: { firstName,lastName,phone:'',note:'Demo' }, note: 'Demo', lines: lines.map(([item,g]) => ({ itemId:item.id, grams:g })) }).state;

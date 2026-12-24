@@ -4,7 +4,7 @@ One device, no server. Do not introduce cloud, telemetry, external fonts or clie
 
 Schema v3, SQLite version2. Preserve v1/v2 imports; unit defaults tokg. Persist only after expected-revision atomic commit. Draft is separate and must not capture passwords. Photos bounded/re-encoded; no remote URLs or arbitrarySVG.
 
-Run npmtest, sourcechecks and all browser suites. Record failures honestly. Native tests25 are prepared but unrun; never claim Chromium is an Android emulator. Build/source/test status inPACKAGE_STATUS.json must stay truthful. No private keys/fonts in delivered archives. Preserve applicationId for future Mini Local updates; changes torelease key require explicit migration/backup planning.
+Run npmtest, sourcechecks and all browser suites. Record failures honestly. Native checks: 58 passed on API 35/36 emulators in CI, no real device yet; never claim Chromium is an Android emulator. Build/source/test status inPACKAGE_STATUS.json must stay truthful. No private keys/fonts in delivered archives. Preserve applicationId for future Mini Local updates; changes torelease key require explicit migration/backup planning.
 
 ## Language and localization rules — EN / DE / RU
 

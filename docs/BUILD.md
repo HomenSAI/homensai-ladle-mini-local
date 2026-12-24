@@ -2,7 +2,7 @@
 
 ## Статус этого архива
 
-APK в этой среде не собран. Проверены доменный JavaScript, браузерный UI и отдельные исходники; Android API, Android Lint и native tests ещё не запускались. Журнал попытки: `reports/android-build-attempt-current.txt`.
+APK в архив не входит. GitHub Actions (запуск 51582306483): Android Lint и сборка тестового APK прошли, 58 native-проверок прошли на эмуляторах API 35 и 36, включая сквозной сценарий приёмки. Реальный телефон и рабочая подпись не проверены. `reports/android-build-attempt-current.txt` — журнал прежней локальной попытки.
 
 ## Закреплённая конфигурация
 
@@ -71,17 +71,25 @@ gradle :app:assembleDebug :app:assembleDebugAndroidTest
 bash tools/run_device_tests.sh
 ```
 
-Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 25 тестов подготовлены, **в данном пакете результатов их запуска нет**.
+Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 58 проверок прошли на эмуляторах API 35 и 36 (запуск 51582306483).
 
-`.github/workflows/android.yml` содержит сборку и матрицу эмуляторов API 35/36. Исходники и workflow уже опубликованы в GitHub, но подтверждения запуска CI пока нет. Сам файл YAML не доказывает успешную сборку.
+`.github/workflows/android.yml` содержит сборку и матрицу эмуляторов API 35/36. Результаты запусков указаны ниже.
+
+### SDK setup in CI / SDK-Einrichtung in der CI / Настройка SDK в CI
+
+**EN:** The logs of run 43690598874 show the cause: `setup-android` installed the package `tools` by default, which no longer exists. The workflow now names its packages explicitly. It worked in run 51582306483.
+
+**DE:** Das Protokoll von Lauf 43690598874 zeigt die Ursache: `setup-android` installierte standardmäßig das nicht mehr vorhandene Paket `tools`. Der Workflow nennt seine Pakete jetzt ausdrücklich. Das funktionierte in Lauf 51582306483.
+
+**RU:** Журнал запуска 43690598874 показывает причину: `setup-android` по умолчанию ставил пакет `tools`, которого больше нет. Теперь пакеты перечислены в workflow явно. Это сработало в запуске 51582306483.
 
 ### CI and source publication / CI und Veröffentlichung / CI и публикация
 
-**EN:** The source project and Android workflow are published in the public GitHub repository. GitHub Actions run 38865921724 failed at Android SDK setup before compilation; no successful Android build is verified. A workflow file alone is not evidence of a passing build.
+**EN:** The source project and Android workflow are published in the public GitHub repository. GitHub Actions run 38865921724 failed at Android SDK setup before compilation; later runs build successfully, see above. A workflow file alone is not evidence of a passing build.
 
-**DE:** Quellprojekt und Android-Workflow sind im öffentlichen GitHub-Repository veröffentlicht. GitHub-Actions-Lauf 38865921724 scheiterte bei der Android-SDK-Einrichtung vor der Kompilierung; ein erfolgreicher Android-Build ist nicht bestätigt. Eine Workflow-Datei allein belegt keinen erfolgreichen Build.
+**DE:** Quellprojekt und Android-Workflow sind im öffentlichen GitHub-Repository veröffentlicht. GitHub-Actions-Lauf 38865921724 scheiterte bei der Android-SDK-Einrichtung vor der Kompilierung; spätere Läufe bauen erfolgreich, siehe oben. Eine Workflow-Datei allein belegt keinen erfolgreichen Build.
 
-**RU:** Исходный проект и Android workflow опубликованы в публичном репозитории GitHub. GitHub Actions 38865921724 остановился на настройке Android SDK до компиляции; успешная сборка Android не подтверждена. Наличие workflow-файла само по себе не подтверждает успешную сборку.
+**RU:** Исходный проект и Android workflow опубликованы в публичном репозитории GitHub. GitHub Actions 38865921724 остановился на настройке Android SDK до компиляции; более поздние запуски собираются успешно, см. выше. Наличие workflow-файла само по себе не подтверждает успешную сборку.
 
 ## Рабочая release-подпись
 

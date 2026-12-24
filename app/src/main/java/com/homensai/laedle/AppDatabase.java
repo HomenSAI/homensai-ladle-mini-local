@@ -36,14 +36,32 @@ public final class AppDatabase extends SQLiteOpenHelper {
         if(oldVersion==1&&newVersion==2){db.execSQL("CREATE TABLE draft (id INTEGER PRIMARY KEY CHECK(id=1),payload TEXT NOT NULL)");return;}
         throw new IllegalStateException("Explicit database migration required");
     }
+    // EN: Android refuses cursor rows above about 2 MB, while a snapshot with photos may reach 8 MiB. Read it in parts.
+    // DE: Android lehnt Cursor-Zeilen über etwa 2 MB ab, ein Stand mit Fotos darf aber 8 MiB erreichen. In Teilen lesen.
+    // RU: Android не отдаёт строки курсора больше примерно 2 МБ, а снимок с фотографиями может занимать 8 МиБ. Читать частями.
+    private static final int PART=262144;
+    private static String payload(SQLiteDatabase db,String table,String key,long value) {
+        String where=" FROM "+table+" WHERE "+key+"="+value;
+        long length;
+        try(Cursor c=db.rawQuery("SELECT length(payload)"+where,null)){if(!c.moveToFirst())return null;length=c.getLong(0);}
+        StringBuilder text=new StringBuilder((int)Math.min(length,SnapshotValidator.MAX_BYTES));
+        for(long start=1;start<=length;start+=PART)
+            try(Cursor c=db.rawQuery("SELECT substr(payload,"+start+","+PART+")"+where,null)){
+                if(!c.moveToFirst())throw new IllegalStateException("Snapshot changed while reading");
+                text.append(c.getString(0));
+            }
+        return text.toString();
+    }
     public static String failure(String code) {
         try { return new JSONObject().put("ok",false).put("error",code).toString(); }
         catch(JSONException ignored) { return "{\"ok\":false,\"error\":\"storage\"}"; }
     }
     public synchronized String load() {
-        try(Cursor cursor=getReadableDatabase().rawQuery("SELECT revision,payload FROM state WHERE id=1",null)) {
+        SQLiteDatabase db;
+        try{db=getReadableDatabase();}catch(Exception ex){return failure("storage");}
+        try(Cursor cursor=db.rawQuery("SELECT revision FROM state WHERE id=1",null)) {
             if(!cursor.moveToFirst()) return new JSONObject().put("ok",true).put("revision",0).put("state",JSONObject.NULL).toString();
-            JSONObject data=SnapshotValidator.validate(cursor.getString(1));
+            JSONObject data=SnapshotValidator.validate(payload(db,"state","id",1));
             return new JSONObject().put("ok",true).put("revision",cursor.getLong(0)).put("state",data).toString();
         }catch(Exception ex){return failure("storage");}
     }
@@ -57,14 +75,12 @@ public final class AppDatabase extends SQLiteOpenHelper {
         catch(Exception ex){return failure("storage");}
         String result;
         try {
-            long revision=0;String previous=null;long previousTime=0;
-            try(Cursor cursor=db.rawQuery("SELECT revision,payload,updated_at FROM state WHERE id=1",null)){
-                if(cursor.moveToFirst()){revision=cursor.getLong(0);previous=cursor.getString(1);previousTime=cursor.getLong(2);}
-            }
+            long revision=0;
+            try(Cursor cursor=db.rawQuery("SELECT revision FROM state WHERE id=1",null)){if(cursor.moveToFirst())revision=cursor.getLong(0);}
             if(revision!=expectedRevision) {
                 result=failure("conflict");
             } else {
-            if(previous!=null){ContentValues history=new ContentValues();history.put("revision",revision);history.put("payload",previous);history.put("updated_at",previousTime);db.insertOrThrow("history",null,history);}
+            db.execSQL("INSERT INTO history(revision,payload,updated_at) SELECT revision,payload,updated_at FROM state WHERE id=1");
             ContentValues values=new ContentValues();values.put("id",1);values.put("revision",revision+1);values.put("payload",payload);values.put("updated_at",System.currentTimeMillis());
             if(db.insertWithOnConflict("state",null,values,SQLiteDatabase.CONFLICT_REPLACE)==-1) throw new IllegalStateException("Write failed");
             db.execSQL("DELETE FROM history WHERE revision NOT IN (SELECT revision FROM history ORDER BY revision DESC LIMIT 5)");
@@ -78,8 +94,9 @@ public final class AppDatabase extends SQLiteOpenHelper {
         return result;
     }
     public synchronized String readDraft(){
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT payload FROM draft WHERE id=1",null)){
-            return new JSONObject().put("ok",true).put("text",c.moveToFirst()?c.getString(0):"").toString();
+        try{
+            String text=payload(getReadableDatabase(),"draft","id",1);
+            return new JSONObject().put("ok",true).put("text",text==null?"":text).toString();
         }catch(Exception ex){return failure("storage");}
     }
     public synchronized String saveDraft(String payload){
@@ -97,19 +114,19 @@ public final class AppDatabase extends SQLiteOpenHelper {
     public synchronized String recoveryList(){
         try{
             long revision=0;try(Cursor c=getReadableDatabase().rawQuery("SELECT revision FROM state WHERE id=1",null)){if(c.moveToFirst())revision=c.getLong(0);}
-            JSONArray rows=new JSONArray();try(Cursor c=getReadableDatabase().rawQuery("SELECT revision,updated_at,payload FROM history ORDER BY revision DESC",null)){
-                while(c.moveToNext()){boolean valid=true;try{SnapshotValidator.validate(c.getString(2));}catch(Exception ex){valid=false;}
+            JSONArray rows=new JSONArray();try(Cursor c=getReadableDatabase().rawQuery("SELECT revision,updated_at FROM history ORDER BY revision DESC",null)){
+                while(c.moveToNext()){boolean valid=true;try{SnapshotValidator.validate(payload(getReadableDatabase(),"history","revision",c.getLong(0)));}catch(Exception ex){valid=false;}
                     rows.put(new JSONObject().put("revision",c.getLong(0)).put("at",c.getLong(1)).put("valid",valid));}
             }return new JSONObject().put("ok",true).put("revision",revision).put("history",rows).toString();
         }catch(Exception ex){return failure("storage");}
     }
     public synchronized String restoreHistory(long expectedRevision,long sourceRevision){
-        String payload;
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT payload FROM history WHERE revision=?",new String[]{String.valueOf(sourceRevision)})){
-            if(!c.moveToFirst())return failure("missing");payload=c.getString(0);SnapshotValidator.validate(payload);
+        String saved;
+        try{
+            saved=payload(getReadableDatabase(),"history","revision",sourceRevision);
+            if(saved==null)return failure("missing");SnapshotValidator.validate(saved);
         }catch(Exception ex){return failure("storage");}
-        // Close the read cursor before starting the write transaction.
-        return save(expectedRevision,payload);
+        return save(expectedRevision,saved);
     }
 
 }

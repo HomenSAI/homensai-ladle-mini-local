@@ -413,5 +413,45 @@
     "Gesamtmengen aller nicht stornierten Bestellungen dieses Termins. Tippen Sie auf einen Artikel für die Aufteilung je Kunde.",
     "Общее количество каждого товара на выбранную дату без отменённых заказов. Нажмите на товар, чтобы увидеть распределение по покупателям.",
     "Total quantities of all non-cancelled orders for this date. Tap a product to see each customer’s allocation."
+  ],
+  "orderBook": [
+    "Bestellbuch",
+    "Книга заказов",
+    "Order book"
+  ],
+  "replaceDraftHint": [
+    "Es gibt noch einen nicht gespeicherten Entwurf. Mit dieser Aktion wird er verworfen.",
+    "Есть несохранённый черновик. При этом действии он будет удалён.",
+    "There is still an unsaved draft. This action will discard it."
+  ],
+  "error.item": [
+    "Bitte Artikelnamen und einen gültigen Preis je Einheit eingeben.",
+    "Введите название товара и корректную цену за единицу.",
+    "Enter a product name and a valid price per unit."
+  ],
+  "useOrdered": [
+    "Bestellte Mengen übernehmen",
+    "Подставить заказанные количества",
+    "Use ordered quantities"
+  ],
+  "assortment": [
+    "Sortiment & Preise",
+    "Ассортимент и цены",
+    "Assortment & unit prices"
+  ],
+  "saleHint": [
+    "Jede tatsächliche Menge eintragen. 0 bedeutet: nicht gekauft. Leere Felder werden nicht als Verkauf gespeichert.",
+    "Введите фактическое количество каждой позиции. 0 означает, что товар не куплен. Пустые поля не считаются продажей.",
+    "Enter every actual quantity. 0 means not purchased. Blank fields are not recorded as sales."
+  ],
+  "error.number": [
+    "Bitte eine Zahl mit Komma oder Punkt eingeben, ohne Tausendertrennzeichen. Menge: höchstens 3, Preis: höchstens 2 Nachkommastellen.",
+    "Введите число с запятой или точкой, без разделителей тысяч. Количество — до 3 знаков после запятой, цена — до 2.",
+    "Enter a number with a comma or decimal point, without grouping separators. Quantity: at most 3 decimal places; price: at most 2."
+  ],
+  "error.range": [
+    "Wert außerhalb des erlaubten Bereichs. Bestellmengen müssen größer als 0 sein.",
+    "Значение вне допустимого диапазона. Заказанное количество должно быть больше 0.",
+    "Value outside the allowed range. Ordered quantities must be greater than 0."
   ]
 }

@@ -2,7 +2,7 @@
 
 An offline order book for one Android phone or tablet. No server, customer accounts, or cloud. The app supports English, German, and Russian, plus four visual themes using the same data.
 
-**Delivery status:** Source project and browser preview; no installable APK yet. Android build and device acceptance have not been run. Use fictional data until Android acceptance is complete.
+**Delivery status:** Source project and browser preview; GitHub Actions builds a test APK. Tested on emulators, not yet on a real device. Use fictional data until device acceptance is complete.
 
 Set up the shop → create a pickup date → confirm products, units, and prices → record customer preorders → review item totals under **Prepare** → record actual collection → record payment separately → close the date.
 

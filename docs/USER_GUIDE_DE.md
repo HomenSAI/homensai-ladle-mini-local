@@ -2,7 +2,7 @@
 
 Lokales Bestellbuch auf einem Android-Telefon oder Tablet. Kein Server, keine Kundenkonten, keine Cloud. Sprache Deutsch/Englisch/Russisch und vier Darstellungen verwenden dieselben Daten.
 
-**Lieferstatus:** Quellprojekt und Browser-Vorschau, noch keine fertige APK. Android-Build und Gerätetests sind nicht durchgeführt. Zunächst ausschließlich fiktive Daten verwenden.
+**Lieferstatus:** Quellprojekt und Browser-Vorschau; eine Test-APK entsteht in GitHub Actions. Auf Emulatoren getestet, auf einem echten Gerät noch nicht. Zunächst ausschließlich fiktive Daten verwenden.
 
 Laden einrichten → Abholtermin anlegen → Artikel, Einheiten und Preise bestätigen → Kundenbestellungen erfassen → unter „Vorbereiten“ Mengen je Artikel ansehen → tatsächliche Ausgabe eintragen → Zahlung separat dokumentieren → Termin abschließen.
 

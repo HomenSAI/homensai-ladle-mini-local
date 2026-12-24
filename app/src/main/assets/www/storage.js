@@ -66,6 +66,10 @@
     const state = D.upgradeState(parse(new TextDecoder('utf-8',{ fatal:true }).decode(plain)));
     D.need(state.shop, 'shop'); return state;
   }
+  // EN: A draft is unfinished by nature: check its shape only, not required fields or a half-typed email.
+  // DE: Ein Entwurf ist naturgemäß unvollständig: nur den Aufbau prüfen, keine Pflichtfelder oder halbe E-Mail.
+  // RU: Черновик по определению не закончен: проверять только структуру, а не обязательные поля или недописанную почту.
+  function wizardDraftOK(w){return ['name','owner','street','zip','city','phone','email','hours'].every(k=>typeof w[k]==='string'&&w[k].length<=500)&&w.currency==='EUR'&&D.LANGS.includes(w.language)&&D.SKINS.includes(w.skin)&&typeof w.demo==='boolean'&&typeof w.catalog==='boolean';}
   const DRAFT_KEY='homensai.laedle.draft.v1';
   class DraftStore {
     constructor(storage,mode='browser'){this.storage=storage;this.mode=mode;}
@@ -73,7 +77,7 @@
       let raw;if(this.mode==='android'){const r=parse(this.storage.readDraft());D.need(r.ok,'storage');raw=r.text;}else raw=this.storage.getItem(DRAFT_KEY);
       if(!raw)return null;D.need(raw.length<=750000,'data');const d=parse(raw);
       D.need(d.version===1&&Number.isSafeInteger(d.revision)&&d.revision>=0&&Number.isInteger(d.step)&&d.step>=1&&d.step<=3,'data');
-      if(d.wizard){D.shopData(d.wizard);}else D.need(d.ui&&['eventForm','orderForm','saleForm','catalogForm','shopForm'].includes(d.ui.screen)&&d.ui.draft&&typeof d.ui.draft==='object','data');
+      if(d.wizard)D.need(wizardDraftOK(d.wizard),'data');else D.need(d.ui&&['eventForm','orderForm','saleForm','catalogForm','shopForm'].includes(d.ui.screen)&&d.ui.draft&&typeof d.ui.draft==='object','data');
       return d;
     }
     save(draft){const text=JSON.stringify(draft);D.need(text.length<=750000,'limit');if(this.mode==='android'){const r=parse(this.storage.saveDraft(text));D.need(r.ok,'storage');}else this.storage.setItem(DRAFT_KEY,text);}

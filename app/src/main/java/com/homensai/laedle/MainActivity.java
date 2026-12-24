@@ -123,7 +123,10 @@ public final class MainActivity extends Activity {
         if(web==null){finish();return;}
         web.evaluateJavascript("window.LadleBack ? window.LadleBack() : false",value->{if("false".equals(value)||"null".equals(value))finish();});
     }
-    @Override @SuppressWarnings("deprecation") public void onBackPressed(){handleBack();}
+    // EN: Only Android 12 and older call this; from Android 13 the callback registered in onCreate handles back. No AndroidX here.
+    // DE: Nur Android 12 und älter rufen dies auf; ab Android 13 übernimmt der Callback aus onCreate. Hier gibt es kein AndroidX.
+    // RU: Вызывается только в Android 12 и более ранних; с Android 13 работает callback из onCreate. AndroidX в проекте нет.
+    @Override @SuppressLint("GestureBackNavigation") @SuppressWarnings("deprecation") public void onBackPressed(){handleBack();}
     @Override protected void onPause(){if(web!=null){web.evaluateJavascript("window.LadleFlushDraft && window.LadleFlushDraft()",null);web.onPause();}super.onPause();}
     @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();}
     @Override public void onConfigurationChanged(android.content.res.Configuration config){

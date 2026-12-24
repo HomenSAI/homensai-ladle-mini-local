@@ -4,7 +4,7 @@
 
 Ein Offline-Bestellbuch für das Telefon oder Tablet eines Hofladens. Kein Server, Konto, Abonnement, Nachrichtenversand oder Sync. App und integrierter Katalog unterstützen EN / DE / RU und vier Darstellungen.
 
-**Lieferstatus:** Android-Quellprojekt und Browser-Vorschau; dieser Ordner enthält keine installierbare APK. Android-Build und Geräteabnahme sind noch nicht abgeschlossen. Bis zur Abnahme nur fiktive Daten verwenden.
+**Lieferstatus:** Android-Quellprojekt und Browser-Vorschau; dieser Ordner enthält keine APK. Lint und die Test-APK liefen in GitHub Actions durch (Lauf 51582306483), 58 native Prüfungen bestanden auf Emulatoren mit API 35 und 36, einschließlich des vollständigen Abnahmeablaufs. Auf einem echten Gerät wurde noch nicht geprüft. Bis zur Abnahme nur fiktive Daten verwenden.
 
 ## Einstieg
 

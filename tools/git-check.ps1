@@ -50,6 +50,7 @@ $checks = @(
     @{ Command = 'python'; Arguments = @('tests/ui_test.py', '--in-memory') },
     @{ Command = 'python'; Arguments = @('tests/catalog_ui_test.py') },
     @{ Command = 'python'; Arguments = @('tests/mini_ui_test.py') },
+    @{ Command = 'python'; Arguments = @('tests/logic_ui_test.py') },
     @{ Command = 'python'; Arguments = @('tests/preview_test.py') }
 )
 
