@@ -4,10 +4,10 @@
   const D = window.LadleDomain, S = window.LadleStorage, I = window.LadleI18n, C = window.LadleCatalog;
   const app = document.getElementById('app'), modal = document.getElementById('modal');
   const repo = window.LadleNative ? new S.NativeRepository(window.LadleNative) : new S.BrowserRepository(window.localStorage);
-  let state, revision = 0, busy = false, toastTimer, fileText = '', pendingDraft=null;
+  let state, revision = 0, busy = false, toastTimer, fileText = '', pendingDraft=null, damaged=false;
   const draftStore=new S.DraftStore(repo.mode==='android'?window.LadleNative:window.localStorage,repo.mode);
   function clearDraft(){try{draftStore.clear();pendingDraft=null;}catch(_){toast(t('draftWriteError'));}}
-  function stashDraft(){try{if(!state)return;if(!state.shop&&ui.screen!=='restore'){collectWizard();draftStore.save({version:1,revision,wizard,step,ui:null});return;}if(ui.draft&&ui.dirty){collectDraft();draftStore.save({version:1,revision,wizard:null,step:1,ui:{screen:ui.screen,eventId:ui.eventId,orderId:ui.orderId,draft:ui.draft}});}}catch(_){toast(t('draftWriteError'));}}
+  function stashDraft(){try{if(!state||damaged)return;if(!state.shop&&ui.screen!=='restore'){collectWizard();draftStore.save({version:1,revision,wizard,step,ui:null});return;}if(ui.draft&&ui.dirty){collectDraft();draftStore.save({version:1,revision,wizard:null,step:1,ui:{screen:ui.screen,eventId:ui.eventId,orderId:ui.orderId,draft:ui.draft}});}}catch(_){toast(t('draftWriteError'));}}
   let wizard = { name:'Lädle', owner:'', street:'', zip:'', city:'', phone:'', email:'', hours:'', currency:'EUR', language:'de', skin:'light', demo:false, catalog:true };
   let step = 1;
   const ui = { screen:'home', eventId:null, orderId:null, itemId:null, tab:'customers', query:'', product:'', status:'all', sort:'name', direction:'asc', limit:50, draft:null, dirty:false, catalogQuery:'', catalogCategory:'', catalogStatus:'active', catalogLimit:40 };
@@ -58,7 +58,7 @@
   const languageSelect = value => `<select name="language" aria-label="${e(t('language'))}" class="wizard-lang">${[['de','Deutsch'],['ru','Русский'],['en','English']].map(([v,l])=>option(v,l,value)).join('')}</select>`;
   const skins = skin => `<div class="skin-grid">${D.SKINS.map(id=>`<label class="skin-option"><div class="skin-sample ${id}" aria-hidden="true"></div><span class="row"><input type="radio" name="skin" value="${id}" data-testid="skin-${id}"${checked(id===skin)}><span>${e(t('skin.'+id))}</span></span></label>`).join('')}</div>`;
   const statusName = order => order.cancelled ? 'cancelled' : order.sale ? (order.sale.complete===false?'partial':'fulfilled') : 'open';
-  function badge(order) { const s = statusName(order); return `<span class="badge ${s}">${s==='fulfilled'?'✓':s==='open'?'○':'×'} ${e(t(s))}</span>`; }
+  function badge(order) { const s = statusName(order); return `<span class="badge ${s}">${({fulfilled:'✓',open:'○',partial:'…'})[s]||'×'} ${e(t(s))}</span>`; }
   function footer() { return `<footer class="app-footer"><span>HomenS<span>.AI</span> · Lädle Mini Local 0.3.0</span><span>${e(t('offline'))}</span></footer>`; }
   function shell(content, nav='dates', cls='') {
     const isHome = ui.screen === 'home';
@@ -67,11 +67,19 @@
   function previewBanner() { return repo.mode === 'browser' ? `<div class="banner preview-banner">${e(t('browserWarning'))}</div>` : ''; }
   function errorBox() { return '<div id="form-error" class="error-box" role="alert" tabindex="-1"></div>'; }
   function toast(message) { const el=document.getElementById('toast'); clearTimeout(toastTimer); el.textContent=message; el.classList.add('visible'); toastTimer=setTimeout(()=>el.classList.remove('visible'),3500); }
+  let closeDialog=null;
   function dialog(title,body,buttons=[['close','close','']]) {
-    if (modal.open) modal.close('cancel');
+    if (closeDialog) closeDialog('cancel');
     modal.innerHTML = `<h2 id="modal-title">${e(title)}</h2>${body}<div class="form-actions">${buttons.map(([label,value,cls])=>`<button type="button" data-dialog="${e(value)}" class="${cls||''}">${e(t(label))}</button>`).join('')}</div>`;
     modal.returnValue='';
-    return new Promise(resolve=>{ modal.addEventListener('close',()=>resolve(modal.returnValue),{once:true}); modal.showModal(); });
+    // EN: The browser reports closing later; settle a replaced dialog at once so its event cannot cancel the new one.
+    // DE: Der Browser meldet das Schließen verzögert; ersetzten Dialog sofort abschließen, damit er den neuen nicht abbricht.
+    // RU: Браузер сообщает о закрытии с задержкой; заменённый диалог завершать сразу, чтобы он не отменил новый.
+    return new Promise(resolve=>{
+      const onClose=()=>{ if(!modal.open) finish(modal.returnValue); };
+      const finish=value=>{ modal.removeEventListener('close',onClose); closeDialog=null; if(modal.open) modal.close(value); resolve(value); };
+      closeDialog=finish; modal.addEventListener('close',onClose); modal.showModal();
+    });
   }
   const confirm = (title,message) => dialog(t(title),`<p>${e(message)}</p>`,[['cancel','cancel',''],['yes','yes','primary']]).then(x=>x==='yes');
   function showError(error) {
@@ -82,8 +90,9 @@
   }
   function commit(next,screen,patch={}) {
     D.assertState(next); const rev=repo.save(revision,next);
-    revision=rev; state=next; clearDraft();ui.dirty=false; ui.draft=null;
-    if (screen) Object.assign(ui,patch,{screen}); render(); toast(t('saved'));
+    revision=rev; state=next; damaged=false; clearDraft();ui.dirty=false; ui.draft=null;
+    const moved=screen&&screen!==ui.screen;
+    if (screen) Object.assign(ui,patch,{screen}); render(); if(moved) window.scrollTo(0,0); toast(t('saved'));
   }
   function collectWizard() {
     for (const key of Object.keys(wizard)) {
@@ -105,9 +114,10 @@
     const sum=D.summary(state,event.id);
     return `<button type="button" class="card card-button date-card" data-action="event" data-id="${e(event.id)}"><span class="date-block"><strong>${e(event.date.slice(-2))}</strong><span>${e(dateText(event.date,{month:'short'}))}</span></span><span class="date-description"><strong>${e(event.title)}</strong><span class="date-meta">${e(dateText(event.date,{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${event.time?' · '+e(event.time):''}</span><span class="date-meta">${e(t('people',{n:sum.customers}))}<span class="number">${e(money(event.closed?sum.soldTotal:sum.plannedTotal))}</span></span></span><span class="end"><span class="badge">${event.closed?'✓':'○'} ${e(t(event.closed?'closed':'activeDate'))}</span><br>${icon('next')}</span></button>`;
   }
+  const byPickup=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title);
   function renderHome() {
-    const today=D.localDate(), upcoming=state.events.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title)), past=state.events.filter(x=>x.date<today).sort((a,b)=>b.date.localeCompare(a.date)||a.title.localeCompare(b.title));
-    let content=`${previewBanner()}${pendingDraft?.ui?`<div class="banner spacer">${e(t('draftAvailable'))}<div class="form-actions">${action(t('resumeDraft'),'resume-draft')}${action(t('discardDraft'),'discard-draft','ghost')}</div></div>`:''}<div class="page-top"><div><div class="kicker">Bestellbuch</div><h1>${e(t('pickupDates'))}</h1></div>${action(t('newDate'),'new-event','primary spacer')}</div><p class="muted spacer">${e(t('datesIntro'))}</p>`;
+    const today=D.localDate(), upcoming=state.events.filter(x=>x.date>=today).sort(byPickup), past=state.events.filter(x=>x.date<today).sort((a,b)=>b.date.localeCompare(a.date)||byPickup(a,b));
+    let content=`${previewBanner()}${pendingDraft?.ui?`<div class="banner spacer">${e(t('draftAvailable'))}<div class="form-actions">${action(t('resumeDraft'),'resume-draft')}${action(t('discardDraft'),'discard-draft','ghost')}</div></div>`:''}<div class="page-top"><div><div class="kicker">${e(t('orderBook'))}</div><h1>${e(t('pickupDates'))}</h1></div>${action(t('newDate'),'new-event','primary spacer')}</div><p class="muted spacer">${e(t('datesIntro'))}</p>`;
     if(!state.events.length) content+=`<div class="empty">${icon('calendar')}<h2>${e(t('noDates'))}</h2><p>${e(t('noDatesHint'))}</p></div>`;
     for(const [key,events] of [['upcomingDates',upcoming],['pastDates',past]]) if(events.length) content+=`<h2 class="section-title">${e(t(key))}</h2><section>${events.map(dateCard).join('')}</section>`;
     return shell(content);
@@ -260,7 +270,12 @@
   function restoreContent() {
     return `<h1>${e(t('restore'))}</h1><p class="banner warning spacer">${e(t('restoreHint'))}</p>${action(t('pickFile'),'pick-file','spacer')}<p id="file-status" class="small muted spacer">${fileText?e(t('fileSelected')):''}</p><input type="file" id="backup-file" accept=".ladle,.json,application/json" hidden><form data-form="restore" class="spacer">${field(t('password'),'password','',{type:'password',attrs:'minlength="10" maxlength="200" required autocomplete="current-password"'})}${errorBox()}<button type="submit" class="primary">${e(t('checkBackup'))}</button></form>`;
   }
+  function renderDamaged() { return `<main id="main"><h1>Lädle</h1><div class="error-box">${e(t('fatal'))}</div>${action(t('retry'),'reload','primary')}${repo.mode==='android'?action(t('recoverHistory'),'recover-history','spacer')+action(t('restore'),'emergency-restore','spacer'):''}</main>`; }
   function render() {
+    // EN: Damaged data must never lead into first-run setup, which would replace it with an empty shop.
+    // DE: Beschädigte Daten dürfen nie zur Ersteinrichtung führen; sie würde alles durch einen leeren Laden ersetzen.
+    // RU: Повреждённые данные не должны вести в мастер первого запуска: он заменил бы их пустым магазином.
+    if(damaged&&ui.screen!=='restore'){app.innerHTML=renderDamaged();return;}
     document.documentElement.lang=lang(); document.documentElement.dataset.skin=state.shop?state.shop.skin:wizard.skin;
     if(window.LadleNative && window.LadleNative.appearance) window.LadleNative.appearance(document.documentElement.dataset.skin);
     document.title=(state.shop?state.shop.name:'Lädle')+' · HomenS.AI';
@@ -299,7 +314,7 @@
   }
   async function back() {
     if(modal.open){modal.close('cancel');return;}
-    if(!state.shop){if(ui.screen==='restore'){ui.screen='home';render();}else if(step>1){collectWizard();step--;render();}return;}
+    if(!state.shop){if(ui.screen==='restore'){ui.screen='home';render();}else if(damaged)return;else if(step>1){collectWizard();step--;render();}return;}
     const screen=ui.screen;
     if(screen==='catalogForm')await navigate('catalog');
     else if(['order','item'].includes(screen)) await navigate('event');
@@ -312,7 +327,7 @@
   window.LadleBack=function(){if(modal.open||ui.screen!=='home'||(!state.shop&&step>1)||ui.dirty){back();return true;}return false;};
   async function eventMenu() {
     const event=D.eventById(state,ui.eventId);
-    const choices=event.closed?[['reopenDate','reopen']]:[['editDate','edit'],['copyDate','copy'],['closeDate','finish']];
+    const choices=event.closed?[['reopenDate','reopen'],['copyDate','copy']]:[['editDate','edit'],['copyDate','copy'],['closeDate','finish']];
     if(!state.orders.some(o=>o.eventId===event.id)) choices.push(['deleteDate','delete']);
     const picked=await dialog(t('eventMenu'),`<div class="menu-grid">${choices.map(([label,value])=>`<button type="button" data-dialog="${value}"${value==='delete'?' class="danger"':''}>${e(t(label))}</button>`).join('')}</div>`);
     if(picked==='edit') {initEventDraft(event.id);await navigate('eventForm',{draft:ui.draft});}
@@ -325,7 +340,7 @@
     if(picked==='delete'&&await confirm('deleteDate',t('deleteConfirm'))) commit(D.deleteEvent(state,event.id),'home');
   }
   async function chooseDate() {
-    const events=[...state.events].sort((a,b)=>a.date.localeCompare(b.date));
+    const events=[...state.events].sort(byPickup);
     const picked=await dialog(t('chooseDate'),`<div class="menu-grid">${events.map(event=>`<button type="button" data-dialog="${e(event.id)}">${e(dateText(event.date))}<small class="field-help">${e(event.title)}</small></button>`).join('')}</div>`);
     if(events.some(x=>x.id===picked)) navigate('event',{eventId:picked,query:'',product:'',status:'all',limit:50});
   }
@@ -358,7 +373,12 @@
     const selected=rows.find(r=>String(r.revision)===choice);if(!selected||!await confirm('recoverHistory',t('recoverHint')))return;
     const result=JSON.parse(window.LadleNative.restoreHistory(info.revision,selected.revision));D.need(result.ok,result.error||'storage');clearDraft();window.location.reload();
   }
+  // EN: One draft slot: these actions would overwrite or invalidate an unfinished draft, so ask first.
+  // DE: Nur ein Entwurf wird gehalten: Diese Aktionen würden ihn überschreiben oder ungültig machen, daher erst fragen.
+  // RU: Черновик хранится один: эти действия затёрли бы его или сделали недействительным, поэтому сначала спросить.
+  const REPLACES_DRAFT=new Set(['new-event','edit-event','event-menu','new-order','edit-order','sale-form','payment','cancel-order','uncancel-order','clear-sale','edit-customer','catalog-new','catalog-edit','catalog-toggle','catalog-delete','catalog-restore','catalog-seed','shop-form']);
   async function handleAction(name,button) {
+    if(REPLACES_DRAFT.has(name)&&pendingDraft?.ui&&pendingDraft.revision===revision){if(!await confirm('discardDraft',t('replaceDraftHint')))return;clearDraft();}
     if(name==='resume-draft'){D.need(pendingDraft&&pendingDraft.revision===revision,'staleDraft');const saved=pendingDraft.ui;Object.assign(ui,saved,{dirty:true});pendingDraft=null;render();return;}
     if(name==='discard-draft'){if(await confirm('discardDraft',t('discardHint'))){clearDraft();render();}return;}
     if(name==='recover-history')return recoverHistory();
@@ -394,7 +414,7 @@
     if(name==='item')return navigate('item',{itemId:button.dataset.id});
     if(name==='new-order'||name==='edit-order'){initOrderDraft(name==='edit-order'?ui.orderId:null);return navigate('orderForm',{draft:ui.draft});}
     if(name==='sale-form'){initSaleDraft();return navigate('saleForm',{draft:ui.draft});}
-    if(name==='copy-quantities'){collectDraft();const order=D.orderById(state,ui.orderId);ui.draft.lines.forEach(l=>{l.weight=inputRaw((order.lines.find(x=>x.itemId===l.itemId)?.grams||0),3);});ui.dirty=true;render();return;}
+    if(name==='copy-quantities'){collectDraft();const order=D.orderById(state,ui.orderId);ui.draft.lines.forEach(l=>{const planned=order.lines.find(x=>x.itemId===l.itemId);if(planned)l.weight=inputRaw(planned.grams,3);});ui.dirty=true;render();return;}
     if(name==='add-product'){collectDraft();ui.draft.items.push({id:D.uuid(),name:'',priceRaw:''});ui.dirty=true;render();return;}
     if(name==='remove-product'){collectDraft();ui.draft.items.splice(Number(button.dataset.index),1);ui.dirty=true;render();return;}
     if(name==='add-line'){collectDraft();const event=D.eventById(state,ui.eventId),item=event.items.find(i=>i.active!==false&&!ui.draft.lines.some(l=>l.itemId===i.id));D.need(item,'reference');ui.draft.lines.push({itemId:item.id,weight:''});ui.dirty=true;render();return;}
@@ -430,7 +450,7 @@
       const result=D.saveOrder(state,input);commit(result.state,'order',{orderId:result.id});return;
     }
     if(kind==='sale'){commit(D.saveSale(state,ui.orderId,ui.draft.lines.map(l=>({itemId:l.itemId,grams:D.quantity(l.weight,draftUnit(l),true),price:D.price(l.priceRaw)})),ui.draft.complete),'order');return;}
-    if(kind==='shop'){commit(D.updateShop(state,ui.draft),'settings');return;}
+    if(kind==='shop'){commit(D.updateShop(state,{...ui.draft,language:state.shop.language,skin:state.shop.skin}),'settings');return;}
     if(kind==='backup')return exportBackup(form);
     if(kind==='restore')return restoreBackup(form);
   }
@@ -460,7 +480,7 @@
       if(!state.shop){collectWizard();if(name==='language')render();if(name==='skin')document.documentElement.dataset.skin=wizard.skin;stashDraft();return;}
       if(ui.screen==='catalog'&&['catalogCategory','catalogStatus'].includes(name)){ui[name]=event.target.value;ui.catalogLimit=40;document.getElementById('catalog-results').innerHTML=renderCatalogResults();return;}
       if(ui.screen==='catalogForm'&&['category','imageKey','unit'].includes(name)){collectDraft();ui.dirty=true;render();return;}
-      if(ui.screen==='appearance'&&(name==='skin'||name==='language')){commit(D.updateShop(state,{...state.shop,[name]:event.target.value}));return;}
+      if(ui.screen==='appearance'&&(name==='skin'||name==='language')){const kept=pendingDraft?.ui&&pendingDraft.revision===revision?pendingDraft:null;commit(D.updateShop(state,{...state.shop,[name]:event.target.value}));if(kept){pendingDraft={...kept,revision};draftStore.save(pendingDraft);}return;}
       if(ui.screen==='event'&&['sort','product','status'].includes(name)){ui[name]=event.target.value;ui.limit=50;refreshResults();return;}
       if(ui.screen==='orderForm'&&(name==='customerId'||name.startsWith('lineItem-'))){collectDraft();ui.dirty=true;render();return;}
     }catch(error){showError(error);}
@@ -471,5 +491,5 @@
   window.addEventListener('beforeunload',event=>{stashDraft();if(ui.dirty){event.preventDefault();event.returnValue='';}});
   window.addEventListener('storage',event=>{if(event.key===S.KEY)showError(new D.DomainError('conflict'));});
   try{const loaded=repo.load();state=loaded.state;revision=loaded.revision;try{pendingDraft=draftStore.load();if(pendingDraft?.wizard&&pendingDraft.revision===revision&&!state.shop){wizard=pendingDraft.wizard;step=pendingDraft.step;}}catch(_){pendingDraft=null;}render();}
-  catch(error){state=D.emptyState();app.innerHTML=`<main id="main"><h1>Lädle</h1><div class="error-box">${e(t('fatal'))}</div>${action(t('retry'),'reload','primary')}${repo.mode==='android'?action(t('recoverHistory'),'recover-history','spacer')+action(t('restore'),'emergency-restore','spacer'):''}</main>`;}
+  catch(error){state=D.emptyState();damaged=true;render();}
 })();

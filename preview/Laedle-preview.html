@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de" data-skin="light">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-obmxI5OaYfQzZEvNcFxwwk+qIqfrryyuHsa5THlZ3cY=' 'sha256-gRo4na43VetZ3TCTAeQseifwzzhOLLrqU+0HUQOfGNU=' 'sha256-OfxLDMXwDtt8l270mLGqqib05sd6Y2mVgT1050ABbC0=' 'sha256-Znl7MZH185O0XOXiBrli7A1eFO/qYtvZk07K/ANV7V4=' 'sha256-RwOp0frcLT/IeNsFPvyWpa5pEoNrrYrx4DsJI9Hsevk='; style-src 'sha256-vD+OFzQZYCPwaVg9iN82oiehP6/NoY//oILynCHia2M='; img-src data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-obmxI5OaYfQzZEvNcFxwwk+qIqfrryyuHsa5THlZ3cY=' 'sha256-uTwmSD6HkY38wTX/F5iXKHZ9FbbeQtXljXPnKMtiXHA=' 'sha256-lJJJYGR5QODw47KvhSiTbdXO+KAKL7Ig93j0y/P9fZ0=' 'sha256-+508uZlk+RVi4zx+22swJDky3OTvV7dtydE9UwXDIxk=' 'sha256-OrjnjiccLCu27aOOSGPMXklA2EzvEfFjuG5YQuuz+jk='; style-src 'sha256-vD+OFzQZYCPwaVg9iN82oiehP6/NoY//oILynCHia2M='; img-src data:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1670,7 +1670,7 @@ dialog p { margin-bottom:1rem; }
   const unitOf = item => item?.unit || 'kg';
   const wholeUnit = unit => unit === 'piece' || unit === 'pack';
   function quantity(value, unit = 'kg', allowZero = false) { need(UNITS.includes(unit), 'unit'); const n=grams(value,allowZero); need(!wholeUnit(unit) || n % 1000 === 0, 'wholeQuantity'); return n; }
-  function unitValid(item) { const u=unitOf(item); need(UNITS.includes(u),'unit'); if (item.grams !== undefined) need(!wholeUnit(u) || item.grams % 1000 === 0,'wholeQuantity'); }
+  function unitValid(item, code='data') { need(plain(item),code); need(item.unit===undefined||UNITS.includes(item.unit),'unit'); const u=unitOf(item); if (item.grams !== undefined) need(!wholeUnit(u) || item.grams % 1000 === 0,'wholeQuantity'); }
   function photoOK(photo) { return photo === undefined || photo === null || (typeof photo === 'string' && photo.length <= 180000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)); }
   class DomainError extends Error {
     constructor(code, detail = '') { super(code); this.name = 'DomainError'; this.code = code; this.detail = detail; }
@@ -1748,7 +1748,7 @@ dialog p { margin-bottom:1rem; }
     const catalogIds = new Set();
     for (const product of state.catalog) {
       need(plain(product) && idOK(product.id) && !catalogIds.has(product.id), 'catalog');
-      catalogIds.add(product.id); unitValid(product); need(photoOK(product.photo),'photo');
+      catalogIds.add(product.id); unitValid(product,'catalog'); need(photoOK(product.photo),'photo');
       need(namesOK(product.names) && Object.prototype.hasOwnProperty.call(C.categories, product.category) && imageOK(product.imageKey), 'catalog');
       need(product.defaultPrice === null || integer(product.defaultPrice, LIMIT.price), 'catalog');
       need(typeof product.active === 'boolean' && typeof product.archived === 'boolean' && !(product.archived && product.active), 'catalog');
@@ -1768,7 +1768,7 @@ dialog p { margin-bottom:1rem; }
       need(typeof event.closed === 'boolean' && text(event.note, 500) && Array.isArray(event.items) && event.items.length <= LIMIT.items, 'event');
       const names = new Set();
       for (const item of event.items) {
-        unitValid(item);
+        unitValid(item,'item');
         need(plain(item) && idOK(item.id) && !itemMap.has(item.id) && text(item.name, 100, true) && integer(item.price, LIMIT.price), 'item');
         need(item.active === undefined || typeof item.active === 'boolean', 'item');
         need(item.imageKey === undefined || imageOK(item.imageKey), 'item');
@@ -1828,7 +1828,11 @@ dialog p { margin-bottom:1rem; }
     const old = input.id ? editable(next, input.id) : null;
     const result = { id: old ? old.id : uuid(), date: String(input.date || ''), time: String(input.time || ''), title: String(input.title || '').trim(), note: String(input.note || '').trim(), closed: false, items: [] };
     need(Array.isArray(input.items), 'items');
-    result.items = input.items.map(item => ({ id: item.id || uuid(), name: String(item.name || '').trim(), price: item.price, unit:unitOf(item), active:item.active !== false, ...(item.catalogId ? {catalogId:item.catalogId} : {}), ...(item.imageKey ? {imageKey:item.imageKey} : {}), ...(item.names ? {names:clone(item.names)} : {}) }));
+    // EN: A manual rename makes the copied translations stale; keep them only while they still contain this name.
+    // DE: Nach manueller Umbenennung sind kopierte Übersetzungen veraltet; nur behalten, solange sie den Namen enthalten.
+    // RU: После ручного переименования скопированные переводы устаревают; сохранять их, только пока они содержат это название.
+    const currentNames = item => item.names && LANGS.some(l => item.names[l] === String(item.name || '').trim());
+    result.items = input.items.map(item => ({ id: item.id || uuid(), name: String(item.name || '').trim(), price: item.price, unit:unitOf(item), active:item.active !== false, ...(item.catalogId ? {catalogId:item.catalogId} : {}), ...(item.imageKey ? {imageKey:item.imageKey} : {}), ...(currentNames(item) ? {names:clone(item.names)} : {}) }));
     if (old) {
       const usedIds = new Set(next.orders.filter(o => o.eventId === old.id).flatMap(o => [...o.lines,...(o.sale?.lines||[])].map(l => l.itemId)));
       for (const id of usedIds) {
@@ -1879,8 +1883,8 @@ dialog p { margin-bottom:1rem; }
     const next=clone(state),order=orderById(next,orderId),event=editable(next,order.eventId); need(!order.cancelled,'cancelled'); need(typeof complete==='boolean','sale');
     need(Array.isArray(lines),'sale');
     order.sale={recordedAt:new Date().toISOString(), complete, lines:lines.map(line=>{
-      const original=order.lines.find(x=>x.itemId===line.itemId)||order.sale?.lines.find(x=>x.itemId===line.itemId)||event.items.find(x=>x.id===line.itemId);
-      need(original,'reference'); return {itemId:line.itemId,grams:line.grams,price:line.price,unit:unitOf(original),name:original.name,...(original.names?{names:clone(original.names)}:{})};
+      const recorded=order.lines.find(x=>x.itemId===line.itemId)||order.sale?.lines.find(x=>x.itemId===line.itemId),original=recorded||event.items.find(x=>x.id===line.itemId);
+      need(original,'reference');need(recorded||original.active!==false,'inactiveItem'); return {itemId:line.itemId,grams:line.grams,price:line.price,unit:unitOf(original),name:original.name,...(original.names?{names:clone(original.names)}:{})};
     })}; order.updatedAt=order.sale.recordedAt;
     return assertState(next);
   }
@@ -1946,7 +1950,8 @@ dialog p { margin-bottom:1rem; }
   }
   function demo(state) {
     need(state.shop && !state.events.length && !state.orders.length && !state.customers.length, 'demoNotEmpty');
-    let result = saveEvent(state, { date: '2026-10-23', time: '17:30', title: 'Demo · Rindfleisch', note: 'Fiktive Beispieldaten / Fictional sample data', items: [ { name: 'Beinscheibe', price: 1500 }, { name: 'Schulter', price: 1800 }, { name: 'Hackfleisch', price: 1200 } ] });
+    const pickup = new Date(); pickup.setDate(pickup.getDate() + 7);
+    let result = saveEvent(state, { date: localDate(pickup), time: '17:30', title: 'Demo · Rindfleisch', note: 'Fiktive Beispieldaten / Fictional sample data', items: [ { name: 'Beinscheibe', price: 1500 }, { name: 'Schulter', price: 1800 }, { name: 'Hackfleisch', price: 1200 } ] });
     let next = result.state; const event = eventById(next, result.id), [leg,shoulder,mince] = event.items;
     const data = [ ['Paul','Beispiel',[[leg,2000],[mince,1000]]], ['Anna','Muster',[[leg,1500],[shoulder,2000]]], ['Karl','Testkunde',[[leg,1000],[shoulder,1000],[mince,500]]] ];
     for (const [firstName,lastName,lines] of data) next = saveOrder(next, { eventId: event.id, customer: { firstName,lastName,phone:'',note:'Demo' }, note: 'Demo', lines: lines.map(([item,g]) => ({ itemId:item.id, grams:g })) }).state;
@@ -2070,6 +2075,10 @@ dialog p { margin-bottom:1rem; }
     const state = D.upgradeState(parse(new TextDecoder('utf-8',{ fatal:true }).decode(plain)));
     D.need(state.shop, 'shop'); return state;
   }
+  // EN: A draft is unfinished by nature: check its shape only, not required fields or a half-typed email.
+  // DE: Ein Entwurf ist naturgemäß unvollständig: nur den Aufbau prüfen, keine Pflichtfelder oder halbe E-Mail.
+  // RU: Черновик по определению не закончен: проверять только структуру, а не обязательные поля или недописанную почту.
+  function wizardDraftOK(w){return ['name','owner','street','zip','city','phone','email','hours'].every(k=>typeof w[k]==='string'&&w[k].length<=500)&&w.currency==='EUR'&&D.LANGS.includes(w.language)&&D.SKINS.includes(w.skin)&&typeof w.demo==='boolean'&&typeof w.catalog==='boolean';}
   const DRAFT_KEY='homensai.laedle.draft.v1';
   class DraftStore {
     constructor(storage,mode='browser'){this.storage=storage;this.mode=mode;}
@@ -2077,7 +2086,7 @@ dialog p { margin-bottom:1rem; }
       let raw;if(this.mode==='android'){const r=parse(this.storage.readDraft());D.need(r.ok,'storage');raw=r.text;}else raw=this.storage.getItem(DRAFT_KEY);
       if(!raw)return null;D.need(raw.length<=750000,'data');const d=parse(raw);
       D.need(d.version===1&&Number.isSafeInteger(d.revision)&&d.revision>=0&&Number.isInteger(d.step)&&d.step>=1&&d.step<=3,'data');
-      if(d.wizard){D.shopData(d.wizard);}else D.need(d.ui&&['eventForm','orderForm','saleForm','catalogForm','shopForm'].includes(d.ui.screen)&&d.ui.draft&&typeof d.ui.draft==='object','data');
+      if(d.wizard)D.need(wizardDraftOK(d.wizard),'data');else D.need(d.ui&&['eventForm','orderForm','saleForm','catalogForm','shopForm'].includes(d.ui.screen)&&d.ui.draft&&typeof d.ui.draft==='object','data');
       return d;
     }
     save(draft){const text=JSON.stringify(draft);D.need(text.length<=750000,'limit');if(this.mode==='android'){const r=parse(this.storage.saveDraft(text));D.need(r.ok,'storage');}else this.storage.setItem(DRAFT_KEY,text);}
@@ -2183,7 +2192,7 @@ window.LadleI18n = {
     "eventTitle": "Bezeichnung *",
     "eventTitlePlaceholder": "z. B. Frisches Rindfleisch",
     "note": "Notiz",
-    "assortment": "Sortiment & Kilopreise",
+    "assortment": "Sortiment & Preise",
     "productName": "Artikelname *",
     "pricePerKg": "Preis je Einheit (€)",
     "addProduct": "Artikel hinzufügen",
@@ -2253,12 +2262,12 @@ window.LadleI18n = {
     "errorTitle": "Bitte prüfen",
     "retry": "Erneut laden",
     "fatal": "Die gespeicherten Daten konnten nicht gelesen werden. Es wurde nichts gelöscht oder zurückgesetzt.",
-    "error.number": "Bitte eine Zahl mit Komma oder Punkt eingeben, ohne Tausendertrennzeichen. Gewicht: höchstens 3, Preis: höchstens 2 Nachkommastellen.",
+    "error.number": "Bitte eine Zahl mit Komma oder Punkt eingeben, ohne Tausendertrennzeichen. Menge: höchstens 3, Preis: höchstens 2 Nachkommastellen.",
     "error.range": "Wert außerhalb des erlaubten Bereichs. Bestellmengen müssen größer als 0 sein.",
     "error.shopName": "Bitte den Namen des Ladens eingeben.",
     "error.email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
     "error.date": "Bitte ein gültiges Datum, eine Bezeichnung und gegebenenfalls eine Uhrzeit eingeben.",
-    "error.item": "Bitte Artikelnamen und einen gültigen Kilopreis eingeben.",
+    "error.item": "Bitte Artikelnamen und einen gültigen Preis je Einheit eingeben.",
     "error.duplicateItem": "Artikelnamen dürfen innerhalb eines Termins nicht doppelt vorkommen.",
     "error.customer": "Bitte mindestens den Nachnamen eingeben.",
     "error.duplicateCustomer": "Dieser Kunde ist bereits vorhanden. Bitte in der Kundenliste auswählen.",
@@ -2419,7 +2428,9 @@ window.LadleI18n = {
     "audit.deleteCatalogProduct": "Artikel entfernt / archiviert",
     "audit.restoreCatalogProduct": "Artikel wiederhergestellt",
     "audit.savePayment": "Zahlung gespeichert",
-    "sortQuantity": "Einheit & Menge"
+    "sortQuantity": "Einheit & Menge",
+    "orderBook": "Bestellbuch",
+    "replaceDraftHint": "Es gibt noch einen nicht gespeicherten Entwurf. Mit dieser Aktion wird er verworfen."
   },
   "ru": {
     "welcome": "Добро пожаловать в Lädle",
@@ -2516,7 +2527,7 @@ window.LadleI18n = {
     "eventTitle": "Название *",
     "eventTitlePlaceholder": "Например: свежая говядина",
     "note": "Примечание",
-    "assortment": "Ассортимент и цены за кг",
+    "assortment": "Ассортимент и цены",
     "productName": "Название товара *",
     "pricePerKg": "Цена за единицу (€)",
     "addProduct": "Добавить товар",
@@ -2541,8 +2552,8 @@ window.LadleI18n = {
     "recordSale": "Внести продажу",
     "correctSale": "Исправить продажу",
     "saveSale": "Сохранить продажу",
-    "useOrdered": "Подставить заказанный вес",
-    "saleHint": "Введите фактический вес каждой позиции. 0 означает, что товар не куплен. Пустые поля не считаются продажей.",
+    "useOrdered": "Подставить заказанные количества",
+    "saleHint": "Введите фактическое количество каждой позиции. 0 означает, что товар не куплен. Пустые поля не считаются продажей.",
     "actualWeight": "По факту (кг)",
     "actualPrice": "Фактическая цена (€)",
     "saleTotal": "Итог фактической продажи",
@@ -2586,12 +2597,12 @@ window.LadleI18n = {
     "errorTitle": "Проверьте данные",
     "retry": "Загрузить снова",
     "fatal": "Не удалось прочитать сохранённые данные. Ничего не удалено и не сброшено.",
-    "error.number": "Введите число с запятой или точкой, без разделителей тысяч. Вес — до 3 знаков после запятой, цена — до 2.",
-    "error.range": "Значение вне допустимого диапазона. Заказанный вес должен быть больше 0.",
+    "error.number": "Введите число с запятой или точкой, без разделителей тысяч. Количество — до 3 знаков после запятой, цена — до 2.",
+    "error.range": "Значение вне допустимого диапазона. Заказанное количество должно быть больше 0.",
     "error.shopName": "Введите название магазина.",
     "error.email": "Введите корректную почту или оставьте поле пустым.",
     "error.date": "Введите корректную дату, название и, при необходимости, время.",
-    "error.item": "Введите название товара и корректную цену за кг.",
+    "error.item": "Введите название товара и корректную цену за единицу.",
     "error.duplicateItem": "Названия товаров не должны повторяться в одной дате.",
     "error.customer": "Укажите хотя бы фамилию.",
     "error.duplicateCustomer": "Такой покупатель уже существует. Выберите его из списка.",
@@ -2752,7 +2763,9 @@ window.LadleI18n = {
     "audit.deleteCatalogProduct": "Товар удалён / архивирован",
     "audit.restoreCatalogProduct": "Восстановлен товар",
     "audit.savePayment": "Сохранена оплата",
-    "sortQuantity": "Единица и количество"
+    "sortQuantity": "Единица и количество",
+    "orderBook": "Книга заказов",
+    "replaceDraftHint": "Есть несохранённый черновик. При этом действии он будет удалён."
   },
   "en": {
     "welcome": "Welcome to Lädle",
@@ -2919,12 +2932,12 @@ window.LadleI18n = {
     "errorTitle": "Please check",
     "retry": "Reload",
     "fatal": "Saved data could not be read. Nothing has been deleted or reset.",
-    "error.number": "Enter a number with a comma or decimal point, without grouping separators. Weight: at most 3 decimal places; price: at most 2.",
+    "error.number": "Enter a number with a comma or decimal point, without grouping separators. Quantity: at most 3 decimal places; price: at most 2.",
     "error.range": "Value outside the allowed range. Ordered quantities must be greater than 0.",
     "error.shopName": "Enter the shop name.",
     "error.email": "Enter a valid email address or leave it blank.",
     "error.date": "Enter a valid date, title, and an optional time.",
-    "error.item": "Enter a product name and a valid price per kilogram.",
+    "error.item": "Enter a product name and a valid price per unit.",
     "error.duplicateItem": "Product names must be unique within a date.",
     "error.customer": "Enter at least a last name.",
     "error.duplicateCustomer": "This customer already exists. Select them from the customer list.",
@@ -3085,7 +3098,9 @@ window.LadleI18n = {
     "audit.deleteCatalogProduct": "Product removed / archived",
     "audit.restoreCatalogProduct": "Product restored",
     "audit.savePayment": "Payment saved",
-    "sortQuantity": "Unit & quantity"
+    "sortQuantity": "Unit & quantity",
+    "orderBook": "Order book",
+    "replaceDraftHint": "There is still an unsaved draft. This action will discard it."
   }
 };
 </script>
@@ -3095,10 +3110,10 @@ window.LadleI18n = {
   const D = window.LadleDomain, S = window.LadleStorage, I = window.LadleI18n, C = window.LadleCatalog;
   const app = document.getElementById('app'), modal = document.getElementById('modal');
   const repo = window.LadleNative ? new S.NativeRepository(window.LadleNative) : new S.BrowserRepository(window.localStorage);
-  let state, revision = 0, busy = false, toastTimer, fileText = '', pendingDraft=null;
+  let state, revision = 0, busy = false, toastTimer, fileText = '', pendingDraft=null, damaged=false;
   const draftStore=new S.DraftStore(repo.mode==='android'?window.LadleNative:window.localStorage,repo.mode);
   function clearDraft(){try{draftStore.clear();pendingDraft=null;}catch(_){toast(t('draftWriteError'));}}
-  function stashDraft(){try{if(!state)return;if(!state.shop&&ui.screen!=='restore'){collectWizard();draftStore.save({version:1,revision,wizard,step,ui:null});return;}if(ui.draft&&ui.dirty){collectDraft();draftStore.save({version:1,revision,wizard:null,step:1,ui:{screen:ui.screen,eventId:ui.eventId,orderId:ui.orderId,draft:ui.draft}});}}catch(_){toast(t('draftWriteError'));}}
+  function stashDraft(){try{if(!state||damaged)return;if(!state.shop&&ui.screen!=='restore'){collectWizard();draftStore.save({version:1,revision,wizard,step,ui:null});return;}if(ui.draft&&ui.dirty){collectDraft();draftStore.save({version:1,revision,wizard:null,step:1,ui:{screen:ui.screen,eventId:ui.eventId,orderId:ui.orderId,draft:ui.draft}});}}catch(_){toast(t('draftWriteError'));}}
   let wizard = { name:'Lädle', owner:'', street:'', zip:'', city:'', phone:'', email:'', hours:'', currency:'EUR', language:'de', skin:'light', demo:false, catalog:true };
   let step = 1;
   const ui = { screen:'home', eventId:null, orderId:null, itemId:null, tab:'customers', query:'', product:'', status:'all', sort:'name', direction:'asc', limit:50, draft:null, dirty:false, catalogQuery:'', catalogCategory:'', catalogStatus:'active', catalogLimit:40 };
@@ -3149,7 +3164,7 @@ window.LadleI18n = {
   const languageSelect = value => `<select name="language" aria-label="${e(t('language'))}" class="wizard-lang">${[['de','Deutsch'],['ru','Русский'],['en','English']].map(([v,l])=>option(v,l,value)).join('')}</select>`;
   const skins = skin => `<div class="skin-grid">${D.SKINS.map(id=>`<label class="skin-option"><div class="skin-sample ${id}" aria-hidden="true"></div><span class="row"><input type="radio" name="skin" value="${id}" data-testid="skin-${id}"${checked(id===skin)}><span>${e(t('skin.'+id))}</span></span></label>`).join('')}</div>`;
   const statusName = order => order.cancelled ? 'cancelled' : order.sale ? (order.sale.complete===false?'partial':'fulfilled') : 'open';
-  function badge(order) { const s = statusName(order); return `<span class="badge ${s}">${s==='fulfilled'?'✓':s==='open'?'○':'×'} ${e(t(s))}</span>`; }
+  function badge(order) { const s = statusName(order); return `<span class="badge ${s}">${({fulfilled:'✓',open:'○',partial:'…'})[s]||'×'} ${e(t(s))}</span>`; }
   function footer() { return `<footer class="app-footer"><span>HomenS<span>.AI</span> · Lädle Mini Local 0.3.0</span><span>${e(t('offline'))}</span></footer>`; }
   function shell(content, nav='dates', cls='') {
     const isHome = ui.screen === 'home';
@@ -3158,11 +3173,19 @@ window.LadleI18n = {
   function previewBanner() { return repo.mode === 'browser' ? `<div class="banner preview-banner">${e(t('browserWarning'))}</div>` : ''; }
   function errorBox() { return '<div id="form-error" class="error-box" role="alert" tabindex="-1"></div>'; }
   function toast(message) { const el=document.getElementById('toast'); clearTimeout(toastTimer); el.textContent=message; el.classList.add('visible'); toastTimer=setTimeout(()=>el.classList.remove('visible'),3500); }
+  let closeDialog=null;
   function dialog(title,body,buttons=[['close','close','']]) {
-    if (modal.open) modal.close('cancel');
+    if (closeDialog) closeDialog('cancel');
     modal.innerHTML = `<h2 id="modal-title">${e(title)}</h2>${body}<div class="form-actions">${buttons.map(([label,value,cls])=>`<button type="button" data-dialog="${e(value)}" class="${cls||''}">${e(t(label))}</button>`).join('')}</div>`;
     modal.returnValue='';
-    return new Promise(resolve=>{ modal.addEventListener('close',()=>resolve(modal.returnValue),{once:true}); modal.showModal(); });
+    // EN: The browser reports closing later; settle a replaced dialog at once so its event cannot cancel the new one.
+    // DE: Der Browser meldet das Schließen verzögert; ersetzten Dialog sofort abschließen, damit er den neuen nicht abbricht.
+    // RU: Браузер сообщает о закрытии с задержкой; заменённый диалог завершать сразу, чтобы он не отменил новый.
+    return new Promise(resolve=>{
+      const onClose=()=>{ if(!modal.open) finish(modal.returnValue); };
+      const finish=value=>{ modal.removeEventListener('close',onClose); closeDialog=null; if(modal.open) modal.close(value); resolve(value); };
+      closeDialog=finish; modal.addEventListener('close',onClose); modal.showModal();
+    });
   }
   const confirm = (title,message) => dialog(t(title),`<p>${e(message)}</p>`,[['cancel','cancel',''],['yes','yes','primary']]).then(x=>x==='yes');
   function showError(error) {
@@ -3173,8 +3196,9 @@ window.LadleI18n = {
   }
   function commit(next,screen,patch={}) {
     D.assertState(next); const rev=repo.save(revision,next);
-    revision=rev; state=next; clearDraft();ui.dirty=false; ui.draft=null;
-    if (screen) Object.assign(ui,patch,{screen}); render(); toast(t('saved'));
+    revision=rev; state=next; damaged=false; clearDraft();ui.dirty=false; ui.draft=null;
+    const moved=screen&&screen!==ui.screen;
+    if (screen) Object.assign(ui,patch,{screen}); render(); if(moved) window.scrollTo(0,0); toast(t('saved'));
   }
   function collectWizard() {
     for (const key of Object.keys(wizard)) {
@@ -3196,9 +3220,10 @@ window.LadleI18n = {
     const sum=D.summary(state,event.id);
     return `<button type="button" class="card card-button date-card" data-action="event" data-id="${e(event.id)}"><span class="date-block"><strong>${e(event.date.slice(-2))}</strong><span>${e(dateText(event.date,{month:'short'}))}</span></span><span class="date-description"><strong>${e(event.title)}</strong><span class="date-meta">${e(dateText(event.date,{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}${event.time?' · '+e(event.time):''}</span><span class="date-meta">${e(t('people',{n:sum.customers}))}<span class="number">${e(money(event.closed?sum.soldTotal:sum.plannedTotal))}</span></span></span><span class="end"><span class="badge">${event.closed?'✓':'○'} ${e(t(event.closed?'closed':'activeDate'))}</span><br>${icon('next')}</span></button>`;
   }
+  const byPickup=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title);
   function renderHome() {
-    const today=D.localDate(), upcoming=state.events.filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.title.localeCompare(b.title)), past=state.events.filter(x=>x.date<today).sort((a,b)=>b.date.localeCompare(a.date)||a.title.localeCompare(b.title));
-    let content=`${previewBanner()}${pendingDraft?.ui?`<div class="banner spacer">${e(t('draftAvailable'))}<div class="form-actions">${action(t('resumeDraft'),'resume-draft')}${action(t('discardDraft'),'discard-draft','ghost')}</div></div>`:''}<div class="page-top"><div><div class="kicker">Bestellbuch</div><h1>${e(t('pickupDates'))}</h1></div>${action(t('newDate'),'new-event','primary spacer')}</div><p class="muted spacer">${e(t('datesIntro'))}</p>`;
+    const today=D.localDate(), upcoming=state.events.filter(x=>x.date>=today).sort(byPickup), past=state.events.filter(x=>x.date<today).sort((a,b)=>b.date.localeCompare(a.date)||byPickup(a,b));
+    let content=`${previewBanner()}${pendingDraft?.ui?`<div class="banner spacer">${e(t('draftAvailable'))}<div class="form-actions">${action(t('resumeDraft'),'resume-draft')}${action(t('discardDraft'),'discard-draft','ghost')}</div></div>`:''}<div class="page-top"><div><div class="kicker">${e(t('orderBook'))}</div><h1>${e(t('pickupDates'))}</h1></div>${action(t('newDate'),'new-event','primary spacer')}</div><p class="muted spacer">${e(t('datesIntro'))}</p>`;
     if(!state.events.length) content+=`<div class="empty">${icon('calendar')}<h2>${e(t('noDates'))}</h2><p>${e(t('noDatesHint'))}</p></div>`;
     for(const [key,events] of [['upcomingDates',upcoming],['pastDates',past]]) if(events.length) content+=`<h2 class="section-title">${e(t(key))}</h2><section>${events.map(dateCard).join('')}</section>`;
     return shell(content);
@@ -3351,7 +3376,12 @@ window.LadleI18n = {
   function restoreContent() {
     return `<h1>${e(t('restore'))}</h1><p class="banner warning spacer">${e(t('restoreHint'))}</p>${action(t('pickFile'),'pick-file','spacer')}<p id="file-status" class="small muted spacer">${fileText?e(t('fileSelected')):''}</p><input type="file" id="backup-file" accept=".ladle,.json,application/json" hidden><form data-form="restore" class="spacer">${field(t('password'),'password','',{type:'password',attrs:'minlength="10" maxlength="200" required autocomplete="current-password"'})}${errorBox()}<button type="submit" class="primary">${e(t('checkBackup'))}</button></form>`;
   }
+  function renderDamaged() { return `<main id="main"><h1>Lädle</h1><div class="error-box">${e(t('fatal'))}</div>${action(t('retry'),'reload','primary')}${repo.mode==='android'?action(t('recoverHistory'),'recover-history','spacer')+action(t('restore'),'emergency-restore','spacer'):''}</main>`; }
   function render() {
+    // EN: Damaged data must never lead into first-run setup, which would replace it with an empty shop.
+    // DE: Beschädigte Daten dürfen nie zur Ersteinrichtung führen; sie würde alles durch einen leeren Laden ersetzen.
+    // RU: Повреждённые данные не должны вести в мастер первого запуска: он заменил бы их пустым магазином.
+    if(damaged&&ui.screen!=='restore'){app.innerHTML=renderDamaged();return;}
     document.documentElement.lang=lang(); document.documentElement.dataset.skin=state.shop?state.shop.skin:wizard.skin;
     if(window.LadleNative && window.LadleNative.appearance) window.LadleNative.appearance(document.documentElement.dataset.skin);
     document.title=(state.shop?state.shop.name:'Lädle')+' · HomenS.AI';
@@ -3390,7 +3420,7 @@ window.LadleI18n = {
   }
   async function back() {
     if(modal.open){modal.close('cancel');return;}
-    if(!state.shop){if(ui.screen==='restore'){ui.screen='home';render();}else if(step>1){collectWizard();step--;render();}return;}
+    if(!state.shop){if(ui.screen==='restore'){ui.screen='home';render();}else if(damaged)return;else if(step>1){collectWizard();step--;render();}return;}
     const screen=ui.screen;
     if(screen==='catalogForm')await navigate('catalog');
     else if(['order','item'].includes(screen)) await navigate('event');
@@ -3403,7 +3433,7 @@ window.LadleI18n = {
   window.LadleBack=function(){if(modal.open||ui.screen!=='home'||(!state.shop&&step>1)||ui.dirty){back();return true;}return false;};
   async function eventMenu() {
     const event=D.eventById(state,ui.eventId);
-    const choices=event.closed?[['reopenDate','reopen']]:[['editDate','edit'],['copyDate','copy'],['closeDate','finish']];
+    const choices=event.closed?[['reopenDate','reopen'],['copyDate','copy']]:[['editDate','edit'],['copyDate','copy'],['closeDate','finish']];
     if(!state.orders.some(o=>o.eventId===event.id)) choices.push(['deleteDate','delete']);
     const picked=await dialog(t('eventMenu'),`<div class="menu-grid">${choices.map(([label,value])=>`<button type="button" data-dialog="${value}"${value==='delete'?' class="danger"':''}>${e(t(label))}</button>`).join('')}</div>`);
     if(picked==='edit') {initEventDraft(event.id);await navigate('eventForm',{draft:ui.draft});}
@@ -3416,7 +3446,7 @@ window.LadleI18n = {
     if(picked==='delete'&&await confirm('deleteDate',t('deleteConfirm'))) commit(D.deleteEvent(state,event.id),'home');
   }
   async function chooseDate() {
-    const events=[...state.events].sort((a,b)=>a.date.localeCompare(b.date));
+    const events=[...state.events].sort(byPickup);
     const picked=await dialog(t('chooseDate'),`<div class="menu-grid">${events.map(event=>`<button type="button" data-dialog="${e(event.id)}">${e(dateText(event.date))}<small class="field-help">${e(event.title)}</small></button>`).join('')}</div>`);
     if(events.some(x=>x.id===picked)) navigate('event',{eventId:picked,query:'',product:'',status:'all',limit:50});
   }
@@ -3449,7 +3479,12 @@ window.LadleI18n = {
     const selected=rows.find(r=>String(r.revision)===choice);if(!selected||!await confirm('recoverHistory',t('recoverHint')))return;
     const result=JSON.parse(window.LadleNative.restoreHistory(info.revision,selected.revision));D.need(result.ok,result.error||'storage');clearDraft();window.location.reload();
   }
+  // EN: One draft slot: these actions would overwrite or invalidate an unfinished draft, so ask first.
+  // DE: Nur ein Entwurf wird gehalten: Diese Aktionen würden ihn überschreiben oder ungültig machen, daher erst fragen.
+  // RU: Черновик хранится один: эти действия затёрли бы его или сделали недействительным, поэтому сначала спросить.
+  const REPLACES_DRAFT=new Set(['new-event','edit-event','event-menu','new-order','edit-order','sale-form','payment','cancel-order','uncancel-order','clear-sale','edit-customer','catalog-new','catalog-edit','catalog-toggle','catalog-delete','catalog-restore','catalog-seed','shop-form']);
   async function handleAction(name,button) {
+    if(REPLACES_DRAFT.has(name)&&pendingDraft?.ui&&pendingDraft.revision===revision){if(!await confirm('discardDraft',t('replaceDraftHint')))return;clearDraft();}
     if(name==='resume-draft'){D.need(pendingDraft&&pendingDraft.revision===revision,'staleDraft');const saved=pendingDraft.ui;Object.assign(ui,saved,{dirty:true});pendingDraft=null;render();return;}
     if(name==='discard-draft'){if(await confirm('discardDraft',t('discardHint'))){clearDraft();render();}return;}
     if(name==='recover-history')return recoverHistory();
@@ -3485,7 +3520,7 @@ window.LadleI18n = {
     if(name==='item')return navigate('item',{itemId:button.dataset.id});
     if(name==='new-order'||name==='edit-order'){initOrderDraft(name==='edit-order'?ui.orderId:null);return navigate('orderForm',{draft:ui.draft});}
     if(name==='sale-form'){initSaleDraft();return navigate('saleForm',{draft:ui.draft});}
-    if(name==='copy-quantities'){collectDraft();const order=D.orderById(state,ui.orderId);ui.draft.lines.forEach(l=>{l.weight=inputRaw((order.lines.find(x=>x.itemId===l.itemId)?.grams||0),3);});ui.dirty=true;render();return;}
+    if(name==='copy-quantities'){collectDraft();const order=D.orderById(state,ui.orderId);ui.draft.lines.forEach(l=>{const planned=order.lines.find(x=>x.itemId===l.itemId);if(planned)l.weight=inputRaw(planned.grams,3);});ui.dirty=true;render();return;}
     if(name==='add-product'){collectDraft();ui.draft.items.push({id:D.uuid(),name:'',priceRaw:''});ui.dirty=true;render();return;}
     if(name==='remove-product'){collectDraft();ui.draft.items.splice(Number(button.dataset.index),1);ui.dirty=true;render();return;}
     if(name==='add-line'){collectDraft();const event=D.eventById(state,ui.eventId),item=event.items.find(i=>i.active!==false&&!ui.draft.lines.some(l=>l.itemId===i.id));D.need(item,'reference');ui.draft.lines.push({itemId:item.id,weight:''});ui.dirty=true;render();return;}
@@ -3521,7 +3556,7 @@ window.LadleI18n = {
       const result=D.saveOrder(state,input);commit(result.state,'order',{orderId:result.id});return;
     }
     if(kind==='sale'){commit(D.saveSale(state,ui.orderId,ui.draft.lines.map(l=>({itemId:l.itemId,grams:D.quantity(l.weight,draftUnit(l),true),price:D.price(l.priceRaw)})),ui.draft.complete),'order');return;}
-    if(kind==='shop'){commit(D.updateShop(state,ui.draft),'settings');return;}
+    if(kind==='shop'){commit(D.updateShop(state,{...ui.draft,language:state.shop.language,skin:state.shop.skin}),'settings');return;}
     if(kind==='backup')return exportBackup(form);
     if(kind==='restore')return restoreBackup(form);
   }
@@ -3551,7 +3586,7 @@ window.LadleI18n = {
       if(!state.shop){collectWizard();if(name==='language')render();if(name==='skin')document.documentElement.dataset.skin=wizard.skin;stashDraft();return;}
       if(ui.screen==='catalog'&&['catalogCategory','catalogStatus'].includes(name)){ui[name]=event.target.value;ui.catalogLimit=40;document.getElementById('catalog-results').innerHTML=renderCatalogResults();return;}
       if(ui.screen==='catalogForm'&&['category','imageKey','unit'].includes(name)){collectDraft();ui.dirty=true;render();return;}
-      if(ui.screen==='appearance'&&(name==='skin'||name==='language')){commit(D.updateShop(state,{...state.shop,[name]:event.target.value}));return;}
+      if(ui.screen==='appearance'&&(name==='skin'||name==='language')){const kept=pendingDraft?.ui&&pendingDraft.revision===revision?pendingDraft:null;commit(D.updateShop(state,{...state.shop,[name]:event.target.value}));if(kept){pendingDraft={...kept,revision};draftStore.save(pendingDraft);}return;}
       if(ui.screen==='event'&&['sort','product','status'].includes(name)){ui[name]=event.target.value;ui.limit=50;refreshResults();return;}
       if(ui.screen==='orderForm'&&(name==='customerId'||name.startsWith('lineItem-'))){collectDraft();ui.dirty=true;render();return;}
     }catch(error){showError(error);}
@@ -3562,7 +3597,7 @@ window.LadleI18n = {
   window.addEventListener('beforeunload',event=>{stashDraft();if(ui.dirty){event.preventDefault();event.returnValue='';}});
   window.addEventListener('storage',event=>{if(event.key===S.KEY)showError(new D.DomainError('conflict'));});
   try{const loaded=repo.load();state=loaded.state;revision=loaded.revision;try{pendingDraft=draftStore.load();if(pendingDraft?.wizard&&pendingDraft.revision===revision&&!state.shop){wizard=pendingDraft.wizard;step=pendingDraft.step;}}catch(_){pendingDraft=null;}render();}
-  catch(error){state=D.emptyState();app.innerHTML=`<main id="main"><h1>Lädle</h1><div class="error-box">${e(t('fatal'))}</div>${action(t('retry'),'reload','primary')}${repo.mode==='android'?action(t('recoverHistory'),'recover-history','spacer')+action(t('restore'),'emergency-restore','spacer'):''}</main>`;}
+  catch(error){state=D.emptyState();damaged=true;render();}
 })();
 </script>
 </body>

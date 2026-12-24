@@ -9,29 +9,30 @@
   "apkIncluded": false,
   "androidBuildSucceeded": false,
   "androidEmulatorTested": false,
-  "nativeTestsPrepared": 25,
+  "nativeTestsPrepared": 26,
   "nativeTestsExecuted": 0,
   "nodeTests": {
-    "passed": 174,
+    "passed": 184,
     "failed": 0
   },
   "browserSuites": {
     "regression": 37,
     "catalog": 38,
     "mini": 36,
+    "logic": 13,
     "preview": 4
   },
-  "sourceChecks": 33,
+  "sourceChecks": 36,
   "latestVerification": {
-    "nodeTests": "npm test: 174 passed, 0 failed in isolated Docker checker",
-    "sourceChecks": "33 passed, including desktop SQLite, JVM origin checks and Java syntax parsing",
-    "browserSuites": "regression 37, catalog 38, mini 36, preview 4: all passed in desktop Chromium, not Android",
+    "nodeTests": "npm test: 184 passed, 0 failed (2026-12-24, Linux workspace)",
+    "sourceChecks": "36 passed, including desktop SQLite, JVM origin checks and Java syntax parsing",
+    "browserSuites": "regression 37, catalog 38, mini 36, logic 13, preview 4: all passed in desktop Chromium, not Android",
     "gitWorkflow": "PowerShell syntax passed; private Gitea repository and existing SSH key verified; canonical local checkout restored",
-    "androidCi": "GitHub run 38865921724 failed during Android SDK setup; APK build and device job were skipped"
+    "androidCi": "All GitHub runs so far failed during Android SDK setup (removed package \"tools\"); workflow corrected, corrected version not run yet"
   },
-  "translationKeys": 331,
+  "translationKeys": 333,
   "catalogTemplates": 91,
   "activeOnFreshSetup": 51,
-  "screenshots": "Desktop Chromium, not Android",
+  "screenshots": "Desktop Chromium, not Android; taken before the 2026-12-24 logic fixes",
   "releaseGate": "BLOCKED: Android build and device acceptance not executed"
 }

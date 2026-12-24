@@ -1,5 +1,31 @@
 # Изменения
 
+## Unreleased — logic review / Logikprüfung / проверка логики · 24.12.2026
+
+### English (EN)
+
+Data safety: snapshots above about 2 MB (roughly a dozen own photos) are now read in parts; before, Android could no longer read or save them. Leaving emergency restore returns to the error screen instead of first-run setup, which could have replaced damaged data with an empty shop. The error screen no longer overwrites a stored draft.
+
+Workflow: a renamed date item shows its new name in every language. "Use ordered quantities" keeps entered extra items. A disabled product cannot be added as a new extra sale. The assortment of a closed date can be copied. Unfinished drafts survive a skin or language change, and other actions ask before replacing one. An unfinished setup draft is restored even with a half-typed email. Dates on one day are ordered by time; the sample date is always in the future; partly collected orders no longer carry the cancelled cross; leftover kilogram-only texts were corrected.
+
+Build: CI no longer requests the removed SDK package "tools"; an API 27 style attribute moved to `values-v27`; the activity is kept on further configuration changes. The version number is unchanged. No APK was built.
+
+### Deutsch (DE)
+
+Datensicherheit: Stände über etwa 2 MB (rund ein Dutzend eigene Fotos) werden jetzt in Teilen gelesen; vorher konnte Android sie nicht mehr lesen oder speichern. Der Rückweg aus der Notfallwiederherstellung führt zur Fehleranzeige statt zur Ersteinrichtung, die beschädigte Daten durch einen leeren Laden hätte ersetzen können. Die Fehleranzeige überschreibt keinen gespeicherten Entwurf mehr.
+
+Ablauf: Ein umbenannter Artikel eines Termins zeigt den neuen Namen in jeder Sprache. „Bestellte Mengen übernehmen“ behält eingetragene Zusatzartikel. Ein deaktivierter Artikel lässt sich nicht als neuer Zusatzverkauf eintragen. Das Sortiment eines abgeschlossenen Termins kann kopiert werden. Entwürfe überstehen einen Wechsel von Darstellung oder Sprache; andere Aktionen fragen vor dem Ersetzen. Ein unfertiger Einrichtungsentwurf wird auch mit halb eingegebener E-Mail wiederhergestellt. Termine eines Tages sind nach Uhrzeit sortiert; der Beispieltermin liegt immer in der Zukunft; teilweise ausgegebene Bestellungen tragen kein Storno-Kreuz mehr; verbliebene reine Kilogramm-Texte wurden korrigiert.
+
+Build: Die CI fordert das entfernte SDK-Paket „tools“ nicht mehr an; ein Stilattribut ab API 27 liegt jetzt in `values-v27`; die Activity bleibt bei weiteren Konfigurationswechseln erhalten. Die Versionsnummer ist unverändert. Es wurde keine APK gebaut.
+
+### Русский (RU)
+
+Сохранность: снимки больше примерно 2 МБ (около десятка своих фото) теперь читаются частями; раньше Android не смог бы их ни прочитать, ни сохранить. Выход из аварийного восстановления ведёт на экран ошибки, а не в мастер первого запуска, который мог заменить повреждённые данные пустым магазином. Экран ошибки больше не затирает сохранённый черновик.
+
+Работа: переименованный товар даты показывает новое название на всех языках. «Подставить заказанные количества» сохраняет введённые дополнительные позиции. Отключённый товар нельзя добавить как новую дополнительную продажу. Ассортимент закрытой даты можно скопировать. Черновик переживает смену скина или языка, а другие действия спрашивают перед его заменой. Черновик мастера восстанавливается даже с недописанной почтой. Даты одного дня идут по времени; демонстрационная дата всегда в будущем; частично выданный заказ больше не помечен крестиком отмены; исправлены оставшиеся тексты «только про килограммы».
+
+Сборка: CI больше не запрашивает удалённый пакет SDK «tools»; атрибут стиля API 27 перенесён в `values-v27`; Activity сохраняется при большем числе смен конфигурации. Номер версии не изменён. APK не собирался.
+
 ## 0.3.0 — 16.10.2026 · Mini Local
 
 ### English (EN)

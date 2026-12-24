@@ -1,5 +1,5 @@
-v22.11.0
-Python 3.11.2
-javac 17.0.20.1
-Chromium 155.0.8059.39 built on Debian GNU/Linux 12 (bookworm)
+v22.24.0
+Python 3.13.18
+javac 21.0.13.1
+Google Chrome for Testing 159.0.8154.112
 Desktop Chromium tests; Android SDK/build/device tests are not covered by this image.

@@ -1,5 +1,13 @@
 # Отчёт о тестировании · Lädle Mini Local 0.3.0
 
+## Logic review · 2026-12-24
+
+**EN:** After the fixes: `npm test` 184 passed; source checks 36; desktop Chromium 37 regression, 38 catalog, 36 Mini Local, 13 workflow logic, 4 preview. The new tests were first run against the old code, where they reproduced the defects. Separately and outside the repository, the real `AppDatabase.java` ran on desktop SQLite behind a small stand-in for the Android classes with a simulated 2 MB row limit: the old version failed 6 of 15 steps, the new one passed all 16. 12,000 altered records were compared between the JavaScript and Java validators; the 18 remaining differences are names consisting of one non-breaking space, which JavaScript refuses first. No Android build, emulator or device was used; 26 native tests are prepared and not run. PNG screenshots are from the earlier run. The sections below describe the earlier state.
+
+**DE:** Nach den Korrekturen: `npm test` 184 bestanden; Source-Prüfungen 36; Desktop-Chromium 37 Regression, 38 Katalog, 36 Mini Local, 13 Ablauflogik, 4 Vorschau. Die neuen Tests liefen zuerst gegen den alten Code und reproduzierten dort die Fehler. Getrennt davon und außerhalb des Repositorys lief die echte `AppDatabase.java` auf Desktop-SQLite mit kleinen Ersatzklassen für Android und simulierter 2-MB-Zeilengrenze: alte Fassung 6 von 15 Schritten fehlgeschlagen, neue Fassung alle 16 bestanden. 12.000 veränderte Datensätze wurden zwischen JavaScript- und Java-Prüfung verglichen; die 18 verbliebenen Unterschiede sind Namen aus einem geschützten Leerzeichen, die JavaScript vorher ablehnt. Kein Android-Build, Emulator oder Gerät; 26 native Tests sind vorbereitet und nicht ausgeführt. PNG-Bilder stammen vom früheren Lauf. Die Abschnitte unten beschreiben den früheren Stand.
+
+**RU:** После исправлений: `npm test` — 184 прошли; проверки исходников — 36; desktop Chromium — 37 регрессионных, 38 каталога, 36 Mini Local, 13 логики работы, 4 preview. Новые тесты сначала запущены на старом коде и воспроизвели дефекты. Отдельно, вне репозитория, настоящий `AppDatabase.java` запущен на desktop SQLite с небольшими заменителями классов Android и имитацией предела строки 2 МБ: старая версия не прошла 6 шагов из 15, новая прошла все 16. 12 000 изменённых записей сверены между валидаторами JavaScript и Java; 18 оставшихся расхождений — названия из одного неразрывного пробела, которые JavaScript отклоняет раньше. Сборка Android, эмулятор и устройство не использовались; 26 native-тестов подготовлены и не запускались. Снимки PNG — от прежнего запуска. Разделы ниже описывают прежнее состояние.
+
 Проверен текущий код 0.3.0, а не просто перенесены результаты 0.2.0. Дата подготовки пакета: 16.10.2026. Сведения о времени конкретного исполнения и окружении — в журналах.
 
 | Набор | Результат | Что реально запускалось |
@@ -37,7 +45,7 @@
 
 ## Подготовлено, но не выполнено
 
-25 `DeviceTests`: SQLite save/CAS/history/reopen, v1/v2/v3 валидация, миграция DB1→2, draft на диске, восстановление испорченного head, discrete units, переплата, запрет закрытой частичной выдачи, JPEG import и лимиты, запуск упакованного WebView. Тестовые базы/пиксели отдельные, реальные заказы не стираются. Матрица API35/36 в GitHub workflow только подготовлена; удалённый запуск не выполнялся.
+26 `DeviceTests`: SQLite save/CAS/history/reopen, v1/v2/v3 валидация, миграция DB1→2, draft на диске, восстановление испорченного head, discrete units, переплата, запрет закрытой частичной выдачи, JPEG import и лимиты, запуск упакованного WebView. Тестовые базы/пиксели отдельные, реальные заказы не стираются. Матрица API35/36 в GitHub workflow только подготовлена; удалённый запуск не выполнялся.
 
 ## Git setup verification · 2026-10-16
 

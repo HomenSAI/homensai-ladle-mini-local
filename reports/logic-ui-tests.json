@@ -1,0 +1,61 @@
+{
+  "mode": "Desktop Chromium; exact preview CSP; in-memory persistence and fake native bridge; NOT Android",
+  "passed": 13,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "home heading is translated, no fixed German label",
+      "status": "passed"
+    },
+    {
+      "name": "taking ordered quantities keeps already entered extra items",
+      "status": "passed"
+    },
+    {
+      "name": "partly collected order is not marked with the cancelled cross",
+      "status": "passed"
+    },
+    {
+      "name": "assortment of a closed date can be copied to a new date",
+      "status": "passed"
+    },
+    {
+      "name": "dates on the same day are ordered by pickup time",
+      "status": "passed"
+    },
+    {
+      "name": "changing the skin keeps an unfinished draft usable",
+      "status": "passed"
+    },
+    {
+      "name": "opening another form asks before replacing the unfinished draft",
+      "status": "passed"
+    },
+    {
+      "name": "confirmed replacement discards the old draft",
+      "status": "passed"
+    },
+    {
+      "name": "error screen does not overwrite the stored draft",
+      "status": "passed"
+    },
+    {
+      "name": "leaving emergency restore returns to the error screen, not to first-run setup",
+      "status": "passed"
+    },
+    {
+      "name": "system back from emergency restore stays on the error screen",
+      "status": "passed"
+    },
+    {
+      "name": "damaged database was never written to",
+      "status": "passed"
+    },
+    {
+      "name": "no page-level JavaScript exceptions",
+      "status": "passed"
+    }
+  ],
+  "pageErrors": [],
+  "fatalError": null
+}

@@ -21,7 +21,7 @@ public final class DeviceTests extends Instrumentation {
     private interface Check { void run() throws Exception; }
     private void test(String name,Check check) {
         Bundle status=new Bundle(); status.putString("class",getClass().getName());status.putString("test",name);
-        status.putInt("numtests",25);status.putInt("current",++current);sendStatus(1,status);
+        status.putInt("numtests",26);status.putInt("current",++current);sendStatus(1,status);
         try{check.run();passed++;status.putString("stream","PASS "+name+"\n");sendStatus(0,status);}
         catch(Throwable ex){failed++;status.putString("stack",ex.toString());status.putString("stream","FAIL "+name+": "+ex+"\n");sendStatus(-2,status);}
     }
@@ -124,6 +124,22 @@ public final class DeviceTests extends Instrumentation {
                 require(!json(d.load()).getBoolean("ok"));require(json(d.recoveryList()).getJSONArray("history").getJSONObject(0).getBoolean("valid"));
                 require(json(d.restoreHistory(1,1)).getString("error").equals("conflict"));
                 require(json(d.restoreHistory(2,1)).getInt("revision")==3);require(json(d.load()).getBoolean("ok"));
+            }finally{getTargetContext().deleteDatabase(n);}
+        });
+        test("snapshot larger than one cursor window saves, reloads and recovers",()->{
+            String n="instrumentation-large-"+System.nanoTime()+".db";
+            JSONObject root=json(catalogState());JSONObject product=root.getJSONArray("catalog").getJSONObject(0);
+            StringBuilder pixels=new StringBuilder("data:image/jpeg;base64,");while(pixels.length()<179996)pixels.append("AAAA");
+            org.json.JSONArray catalog=new org.json.JSONArray();
+            for(int i=0;i<30;i++)catalog.put(json(product.toString()).put("id","photo-"+i).put("photo",pixels.toString()));
+            root.put("catalog",catalog);String large=root.toString();require(large.length()>4*1024*1024);
+            try(AppDatabase d=new AppDatabase(getTargetContext(),n)){
+                require(json(d.save(0,large)).getInt("revision")==1);
+                require(json(d.load()).getJSONObject("state").getJSONArray("catalog").length()==30);
+                require(json(d.save(1,large)).getInt("revision")==2);
+                require(json(d.recoveryList()).getJSONArray("history").getJSONObject(0).getBoolean("valid"));
+                require(json(d.restoreHistory(2,1)).getInt("revision")==3);
+                require(json(d.load()).getJSONObject("state").getJSONArray("catalog").getJSONObject(29).getString("photo").equals(pixels.toString()));
             }finally{getTargetContext().deleteDatabase(n);}
         });
         test("native photo importer creates bounded JPEG",()->{

@@ -71,9 +71,17 @@ gradle :app:assembleDebug :app:assembleDebugAndroidTest
 bash tools/run_device_tests.sh
 ```
 
-Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 25 тестов подготовлены, **в данном пакете результатов их запуска нет**.
+Нужен запущенный Android-эмулятор/тестовое устройство с подходящим System WebView. Собственный `DeviceTests` проверяет настоящую SQLite, конфликт ревизий, отказ от испорченной записи, ограничение истории, повторное открытие базы и запуск WebView с bridge. Его служебная база отдельная, рабочая база не очищается. 26 тестов подготовлены, **в данном пакете результатов их запуска нет**.
 
 `.github/workflows/android.yml` содержит сборку и матрицу эмуляторов API 35/36. Исходники и workflow уже опубликованы в GitHub, но подтверждения запуска CI пока нет. Сам файл YAML не доказывает успешную сборку.
+
+### SDK setup in CI / SDK-Einrichtung in der CI / Настройка SDK в CI
+
+**EN:** The logs of run 43690598874 show the cause: `setup-android` installed the package `tools` by default, which no longer exists. The workflow now names its packages explicitly. This fix has not been run on GitHub yet.
+
+**DE:** Das Protokoll von Lauf 43690598874 zeigt die Ursache: `setup-android` installierte standardmäßig das nicht mehr vorhandene Paket `tools`. Der Workflow nennt seine Pakete jetzt ausdrücklich. Diese Korrektur lief noch nicht auf GitHub.
+
+**RU:** Журнал запуска 43690598874 показывает причину: `setup-android` по умолчанию ставил пакет `tools`, которого больше нет. Теперь пакеты перечислены в workflow явно. На GitHub это исправление ещё не запускалось.
 
 ### CI and source publication / CI und Veröffentlichung / CI и публикация
 

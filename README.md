@@ -29,6 +29,7 @@ python3 tools/make_preview.py
 python3 tests/ui_test.py --in-memory
 python3 tests/catalog_ui_test.py
 python3 tests/mini_ui_test.py
+python3 tests/logic_ui_test.py
 python3 tests/preview_test.py
 ```
 
