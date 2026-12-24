@@ -13,15 +13,17 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Device-only native integration tests. Run on an emulator or an expendable test device.
  * The database tests use a separate database. The UI test only opens the debug app; image tests use synthetic pixels.
- * No customer data is inserted into or cleared from the app's production database.
+ * The default run never touches the app's own database. The phases "acceptance" and "verify" operate the real screens:
+ * they refuse to start unless the app is freshly installed and empty, and remove what they created.
  */
 public final class DeviceTests extends Instrumentation {
-    private int passed,failed,current;
-    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);start();}
+    private int passed,failed,current,planned=27;
+    private String phase="";
+    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);if(arguments!=null)phase=arguments.getString("phase","");start();}
     private interface Check { void run() throws Exception; }
     private void test(String name,Check check) {
         Bundle status=new Bundle(); status.putString("class",getClass().getName());status.putString("test",name);
-        status.putInt("numtests",26);status.putInt("current",++current);sendStatus(1,status);
+        status.putInt("numtests",planned);status.putInt("current",++current);sendStatus(1,status);
         try{check.run();passed++;status.putString("stream","PASS "+name+"\n");sendStatus(0,status);}
         catch(Throwable ex){failed++;status.putString("stack",ex.toString());status.putString("stream","FAIL "+name+": "+ex+"\n");sendStatus(-2,status);}
     }
@@ -49,6 +51,8 @@ public final class DeviceTests extends Instrumentation {
     }
     @Override public void onStart() {
         super.onStart();
+        if("acceptance".equals(phase)){acceptance();complete();return;}
+        if("verify".equals(phase)){verify();complete();return;}
         String name="instrumentation-only-"+System.currentTimeMillis()+".db";
         AppDatabase db=new AppDatabase(getTargetContext(),name);
         test("fresh SQLite database",()->{JSONObject x=json(db.load());require(x.getBoolean("ok")&&x.getInt("revision")==0&&x.isNull("state"));});
@@ -142,6 +146,18 @@ public final class DeviceTests extends Instrumentation {
                 require(json(d.load()).getJSONObject("state").getJSONArray("catalog").getJSONObject(29).getString("photo").equals(pixels.toString()));
             }finally{getTargetContext().deleteDatabase(n);}
         });
+        test("full storage reports failure and keeps the previous snapshot",()->{
+            String n="instrumentation-full-"+System.nanoTime()+".db";
+            JSONObject root=json(catalogState());root.getJSONArray("catalog").getJSONObject(0).put("photo","data:image/jpeg;base64,"+new String(new char[170000]).replace('\0','A'));
+            try(AppDatabase d=new AppDatabase(getTargetContext(),n)){
+                require(json(d.save(0,state())).getInt("revision")==1);
+                android.database.sqlite.SQLiteDatabase raw=d.getWritableDatabase();long free=raw.getMaximumSize();
+                raw.setMaximumSize(new java.io.File(raw.getPath()).length()+8192);
+                require(json(d.save(1,root.toString())).getString("error").equals("storage"));
+                require(json(d.load()).getInt("revision")==1&&json(d.load()).getJSONObject("state").getInt("schemaVersion")==1);
+                raw.setMaximumSize(free);require(json(d.save(1,root.toString())).getInt("revision")==2);
+            }finally{getTargetContext().deleteDatabase(n);}
+        });
         test("native photo importer creates bounded JPEG",()->{
             android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(1600,1200,android.graphics.Bitmap.Config.ARGB_8888);
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
@@ -173,8 +189,106 @@ public final class DeviceTests extends Instrumentation {
                 require(ready);require(!AssetPolicy.canNavigate("https://example.com"));
             }finally{runOnMainSync(activity::finish);}
         });
-        Bundle result=new Bundle();result.putString("RESULTS_OK",failed==0?"true":"false");
+        complete();
+    }
+    private void complete() {
+        Bundle result=new Bundle();result.putString("RESULTS_OK",failed==0&&current==planned?"true":"false");
         result.putString("stream","\nNative device tests: "+passed+" passed, "+failed+" failed\n");
         finish(Activity.RESULT_OK,result);
+    }
+
+    // ---- Acceptance through the real screens, WebView bridge and the app's own SQLite file ----
+    private static final String[] FIRST={"setup","catalog","dates","plan","invalid","partial","prepare","payment","close","cancel","lists","looks",
+        "backup-cancel","backup","restore-damaged","restore-foreign","restore","photo-cancel","photo","journal","mark","draft","rotated"};
+    private MainActivity screen;private volatile String picker="ok";
+    private java.io.File own(String name){return new java.io.File(getTargetContext().getFilesDir(),name);}
+    private static void write(java.io.File f,String text) throws Exception{try(java.io.FileOutputStream o=new java.io.FileOutputStream(f)){o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));}}
+    private static String read(java.io.InputStream input) throws Exception{
+        try(java.io.InputStream in=input){java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);}
+    }
+    private String js(String code) throws Exception{
+        CountDownLatch done=new CountDownLatch(1);AtomicReference<String> value=new AtomicReference<>();
+        runOnMainSync(()->screen.getWebViewForTesting().evaluateJavascript(code,v->{value.set(v);done.countDown();}));
+        if(!done.await(60,TimeUnit.SECONDS))throw new AssertionError("WebView does not answer");
+        Object x=new org.json.JSONArray("["+value.get()+"]").get(0);return x==JSONObject.NULL?null:String.valueOf(x);
+    }
+    private void inject() throws Exception{
+        for(int n=0;n<300&&!"true".equals(js("Boolean(document.querySelector('main:not(.boot) h1') && !window.Acceptance)"));n++)SystemClock.sleep(100);
+        js(read(getContext().getAssets().open("acceptance.js")));require("true".equals(js("Boolean(window.Acceptance)")));
+    }
+    private void open() throws Exception{screen=(MainActivity)startActivitySync(new Intent(getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));inject();}
+    private void shut() throws Exception{runOnMainSync(screen::finish);for(int n=0;n<100&&!screen.isDestroyed();n++)SystemClock.sleep(100);require(screen.isDestroyed());}
+    private String step(String name) throws Exception{
+        js("Acceptance.run('"+name+"')");String result=null;
+        for(int n=0;n<1800&&result==null;n++){SystemClock.sleep(100);result=js("window.Acceptance ? Acceptance.result : JSON.stringify({ok:true,info:'reload'})");}
+        if(result==null)throw new AssertionError("No result");JSONObject r=json(result);
+        if(!r.getBoolean("ok"))throw new AssertionError(r.getString("error"));return r.getString("info");
+    }
+    private void shot(String name){
+        try{waitForIdleSync();SystemClock.sleep(700);android.graphics.Bitmap full=getUiAutomation().takeScreenshot();if(full==null)return;
+            android.graphics.Bitmap soft=full.copy(android.graphics.Bitmap.Config.ARGB_8888,false);int longest=Math.max(soft.getWidth(),soft.getHeight());
+            android.graphics.Bitmap small=android.graphics.Bitmap.createScaledBitmap(soft,soft.getWidth()*800/longest,soft.getHeight()*800/longest,true);
+            try(java.io.FileOutputStream o=new java.io.FileOutputStream(own("shot-"+name+".jpg"))){small.compress(android.graphics.Bitmap.CompressFormat.JPEG,60,o);}
+        }catch(Exception ignored){/* A missing picture must not hide a test result. */}
+    }
+    /** Answers the system file dialogs, so the app's own export, import and photo code runs on real files. */
+    private void answerPickers() throws Exception{
+        java.io.File jpeg=own("acceptance.jpg");android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(1600,1200,android.graphics.Bitmap.Config.ARGB_8888);b.eraseColor(0xff996644);
+        try(java.io.FileOutputStream o=new java.io.FileOutputStream(jpeg)){b.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,o);}b.recycle();
+        android.media.ExifInterface exif=new android.media.ExifInterface(jpeg.getPath());exif.setAttribute(android.media.ExifInterface.TAG_ORIENTATION,"6");exif.saveAttributes();
+        addMonitor(new ActivityMonitor(){
+            @Override public ActivityResult onStartActivity(Intent intent){
+                String action=intent.getAction();
+                if(!Intent.ACTION_CREATE_DOCUMENT.equals(action)&&!Intent.ACTION_OPEN_DOCUMENT.equals(action))return null;
+                if("cancel".equals(picker))return new ActivityResult(Activity.RESULT_CANCELED,null);
+                String file="image/*".equals(intent.getType())?"acceptance.jpg":"ok".equals(picker)?"acceptance.ladle":"acceptance-"+picker+".ladle";
+                return new ActivityResult(Activity.RESULT_OK,new Intent().setData(android.net.Uri.fromFile(own(file))));
+            }
+        });
+    }
+    private void acceptance() {
+        planned=FIRST.length+1;
+        test("acceptance starts only on an empty, freshly installed app",()->{
+            try(AppDatabase d=new AppDatabase(getTargetContext())){if(json(d.load()).getInt("revision")!=0)throw new AssertionError("The app already holds data; refusing to continue");}
+            answerPickers();open();
+        });
+        if(failed>0)return;
+        for(String name:FIRST)test("acceptance: "+name,()->{
+            picker=name.endsWith("-cancel")?"cancel":name.endsWith("-damaged")?"damaged":name.endsWith("-foreign")?"foreign":"ok";
+            if(name.equals("rotated")){
+                shot("form");getUiAutomation().setRotation(android.app.UiAutomation.ROTATION_FREEZE_90);
+                for(int n=0;n<100&&!"true".equals(js("innerWidth>innerHeight"));n++)SystemClock.sleep(100);
+                try{require("true".equals(js("innerWidth>innerHeight"))&&!screen.isDestroyed());step(name);shot("rotated");}finally{getUiAutomation().setRotation(android.app.UiAutomation.ROTATION_FREEZE_0);}
+                return;
+            }
+            String info=step(name);
+            if(name.equals("mark"))write(own("acceptance-mark.json"),info);
+            if(name.equals("backup")){
+                String text=read(new java.io.FileInputStream(own("acceptance.ladle")));require(!text.contains("Testkunde")&&!text.contains("Hofladen"));
+                int at=text.indexOf("\"data\":\"")+48;write(own("acceptance-damaged.ladle"),text.substring(0,at)+(text.charAt(at)=='A'?'B':'A')+text.substring(at+1));write(own("acceptance-foreign.ladle"),"hello");
+            }
+            if(java.util.Arrays.asList("setup","partial","prepare","lists","photo").contains(name))shot(name);
+        });
+        // Leave the unfinished form open on purpose: the process is killed next.
+    }
+    private void verify() {
+        planned=7;
+        test("orders survive a killed process and an app update",()->{open();require(step("mark").equals(read(new java.io.FileInputStream(own("acceptance-mark.json")))));shot("draft-offered");});
+        test("the unfinished form is offered again and can be saved",()->step("resume"));
+        test("a damaged database is recovered from history on screen",()->{
+            shut();try(AppDatabase d=new AppDatabase(getTargetContext())){d.getWritableDatabase().execSQL("UPDATE state SET payload=substr(payload,1,length(payload)/2) WHERE id=1");}
+            open();shot("damaged");js("Acceptance.run('recover')");
+            for(int n=0;n<300&&!"true".equals(js("Boolean(!window.Acceptance && window.LadleAppReady)"));n++){
+                String r=js("window.Acceptance ? Acceptance.result : null");if(r!=null&&!json(r).getBoolean("ok"))throw new AssertionError(json(r).getString("error"));SystemClock.sleep(100);
+            }
+            inject();step("recovered");
+        });
+        test("400 more orders and 30 photos are stored in one snapshot",()->{Bundle b=new Bundle();b.putString("stream","INFO "+step("bulk")+"\n");sendStatus(0,b);});
+        test("a large database opens after restart and takes orders",()->{
+            shut();long start=SystemClock.elapsedRealtime();open();long ready=SystemClock.elapsedRealtime()-start;Bundle b=new Bundle();b.putString("stream","INFO start "+ready+" ms, "+step("big")+"\n");sendStatus(0,b);
+        });
+        test("no order was lost on the way",()->{JSONObject before=json(read(new java.io.FileInputStream(own("acceptance-mark.json"))));shut();
+            try(AppDatabase d=new AppDatabase(getTargetContext())){org.json.JSONArray was=before.getJSONArray("orders"),now=json(d.load()).getJSONObject("state").getJSONArray("orders");require(now.length()==was.length()+401);for(int i=0;i<was.length();i++)require(was.get(i).toString().equals(now.get(i).toString()));}});
+        test("test data is removed",()->{getTargetContext().deleteDatabase("laedle.db");for(String f:new String[]{"acceptance.jpg","acceptance.ladle","acceptance-damaged.ladle","acceptance-foreign.ladle","acceptance-mark.json"})own(f).delete();});
     }
 }
