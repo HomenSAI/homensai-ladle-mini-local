@@ -4,7 +4,7 @@
 
 An offline order book for one farm shop phone or tablet. No server, account, subscription, messaging, or sync. The app and built-in catalog support EN / DE / RU and four themes.
 
-**Package status:** Android source project and browser preview; this folder does not contain an installable APK. Android build and device acceptance have not been completed. Start with fictional data until acceptance is complete.
+**Package status:** Android source project and browser preview; this folder does not contain an APK. Lint and the test APK build passed in GitHub Actions (run 51576894292), and 26 native tests passed on API 35 and 36 emulators. It has not been checked on a real device. Use fictional data until acceptance is complete.
 
 ## Start here
 

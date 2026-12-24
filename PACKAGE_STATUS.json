@@ -7,10 +7,10 @@
   "scope": "one device, offline, no backend",
   "sourcePackage": true,
   "apkIncluded": false,
-  "androidBuildSucceeded": false,
-  "androidEmulatorTested": false,
+  "androidBuildSucceeded": true,
+  "androidEmulatorTested": true,
   "nativeTestsPrepared": 26,
-  "nativeTestsExecuted": 0,
+  "nativeTestsExecuted": 26,
   "nodeTests": {
     "passed": 184,
     "failed": 0
@@ -28,11 +28,11 @@
     "sourceChecks": "36 passed, including desktop SQLite, JVM origin checks and Java syntax parsing",
     "browserSuites": "regression 37, catalog 38, mini 36, logic 13, preview 4: all passed in desktop Chromium, not Android",
     "gitWorkflow": "PowerShell syntax passed; private Gitea repository and existing SSH key verified; canonical local checkout restored",
-    "androidCi": "All GitHub runs so far failed during Android SDK setup (removed package \"tools\"); workflow corrected, corrected version not run yet"
+    "androidCi": "GitHub run 51576894292: lint and debug APK build passed; 26 of 26 native tests passed on API 35 and API 36 emulators. Real device not tested."
   },
   "translationKeys": 333,
   "catalogTemplates": 91,
   "activeOnFreshSetup": 51,
   "screenshots": "Desktop Chromium, not Android; taken before the 2026-12-24 logic fixes",
-  "releaseGate": "BLOCKED: Android build and device acceptance not executed"
+  "releaseGate": "BLOCKED: acceptance on a real device and release signing not done"
 }
