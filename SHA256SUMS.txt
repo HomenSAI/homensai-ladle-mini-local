@@ -28,7 +28,7 @@ bc3f8e1734196023f069583d88df36a227a13fafcda18fffa082f29c21e26b63  app/src/main/a
 3ab8e78e271c2c2bb6eda38e4863cc5e4940d84cef11f163b86e5842ebb3fa39  app/src/main/assets/www/ui.js
 5c63ce1dec1ab18856ae8e7bf0c77fe8b081c03870b5a4cf249e560a9cbedea2  app/src/main/java/com/homensai/laedle/AppDatabase.java
 199dd5402e3124b5e7e1ba13122835a78a081815894ed53cd040667c539f6bbd  app/src/main/java/com/homensai/laedle/AssetPolicy.java
-2887b5037840a1d900d7709c1cd9908635ae86b29cd775485a238dedfb961a83  app/src/main/java/com/homensai/laedle/MainActivity.java
+4bdc25339dbdb592a57974db7b9ce018f26edb7147ca2c8b74e045b4af3aa6ac  app/src/main/java/com/homensai/laedle/MainActivity.java
 2adcb67e5759e70a09c4bc430a1a2de11e77e7846f1f7a4a47a03b7bdfd936dc  app/src/main/java/com/homensai/laedle/PhotoImporter.java
 8ff8015b4199b18bd0283e3cef16a313eda2a83c500c14c35220d537c067c17d  app/src/main/java/com/homensai/laedle/SnapshotValidator.java
 4c754a59ed658da9de88dc75276e1705ecf4480a95480e53a38b9c8dc75c1518  app/src/main/res/drawable/ic_shop.xml
